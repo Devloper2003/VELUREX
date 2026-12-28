@@ -44,7 +44,7 @@ const VIEW_TITLES: Record<OwnerViewKey, { title: string; sub: string }> = {
   analytics: { title: "Analytics", sub: "MRR, churn, ARPU, LTV, conversion & usage" },
   businesses: { title: "Businesses", sub: "Every property on the platform" },
   "add-business": { title: "Add Business", sub: "Onboard a new hotel in one flow" },
-  users: { title: "Users", sub: "All staff accounts across businesses" },
+  users: { title: "Client Users", sub: "Staff accounts of client businesses — pick a company to view only its users; Velurex's own team is under Team & Roles" },
   onboarding: { title: "Onboarding", sub: "Leads pipeline & activation checklists" },
   subscriptions: { title: "Subscriptions", sub: "Plans, renewals, add-ons & overrides" },
   addons: { title: "Add-ons Catalog", sub: "Sellable feature unlocks, capacity packs & services" },
@@ -73,7 +73,7 @@ const NAV: { group: string; items: { key: OwnerViewKey; label: string; icon: Rea
     items: [
       { key: "businesses", label: "Businesses", icon: Building2 },
       { key: "add-business", label: "Add Business", icon: UserPlus },
-      { key: "users", label: "Users", icon: Users },
+      { key: "users", label: "Client Users", icon: Users },
       { key: "onboarding", label: "Onboarding", icon: Route },
     ],
   },

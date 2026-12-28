@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  ChevronLeft, ChevronRight, Clock3, Copy, History, KeyRound, MoreVertical,
+  Building2, ChevronLeft, ChevronRight, Clock3, Copy, History, KeyRound, MoreVertical,
   Search, ShieldCheck, UserCheck, Users, UserX,
 } from "lucide-react";
 import {
@@ -25,6 +25,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 interface UserProperty { id: string; name: string; city: string; subscriptionStatus: string }
 
+interface BizOpt { id: string; name: string; city: string; count: number }
+
 interface UserRow {
   id: string; name: string; email: string; phone: string;
   role: string; active: boolean; mustChangePassword?: boolean;
@@ -32,7 +34,10 @@ interface UserRow {
   property: UserProperty | null; createdAt: string;
 }
 
-interface UsersResp { users: UserRow[]; total: number; page: number; pageSize: number; pages: number }
+interface UsersResp {
+  users: UserRow[]; total: number; page: number; pageSize: number; pages: number;
+  last7?: number; businesses?: BizOpt[];
+}
 
 interface UserDetail {
   user: UserRow & { googleEmail: string | null };
@@ -77,6 +82,8 @@ export default function UsersView() {
   /* filters */
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [bizFilter, setBizFilter] = useState("all");
+  const [bizList, setBizList] = useState<BizOpt[]>([]);
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
 
@@ -96,36 +103,37 @@ export default function UsersView() {
     try {
       const qs = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
       if (search) qs.set("search", search);
+      if (bizFilter !== "all") qs.set("businessId", bizFilter);
       if (roleFilter !== "all") qs.set("role", roleFilter);
       if (statusFilter !== "all") qs.set("status", statusFilter);
       const d = await api<UsersResp>(`/api/owner/users?${qs.toString()}`);
       setRows(d.users ?? []);
       setTotal(d.total ?? 0);
       setPages(Math.max(1, d.pages ?? 1));
+      if (d.businesses) setBizList(d.businesses);
     } catch (e) {
       setErr(String((e as Error).message));
     } finally {
       setLoading(false);
     }
-  }, [api, search, roleFilter, statusFilter, page]);
+  }, [api, search, bizFilter, roleFilter, statusFilter, page]);
 
   const loadKpis = useCallback(async () => {
     try {
-      const [all, activeR, adminR, recent] = await Promise.all([
-        api<UsersResp>("/api/owner/users?pageSize=1"),
-        api<UsersResp>("/api/owner/users?status=active&pageSize=1"),
-        api<UsersResp>("/api/owner/users?role=hotel_admin&pageSize=1"),
-        api<UsersResp>("/api/owner/users?pageSize=50"),
+      const bizQs = bizFilter !== "all" ? `&businessId=${encodeURIComponent(bizFilter)}` : "";
+      const [all, activeR, adminR] = await Promise.all([
+        api<UsersResp>(`/api/owner/users?pageSize=1${bizQs}`),
+        api<UsersResp>(`/api/owner/users?status=active&pageSize=1${bizQs}`),
+        api<UsersResp>(`/api/owner/users?role=hotel_admin&pageSize=1${bizQs}`),
       ]);
-      const weekAgo = Date.now() - 7 * 86400000;
       setKpis({
         total: all.total ?? 0,
         active: activeR.total ?? 0,
         admins: adminR.total ?? 0,
-        last7: (recent.users ?? []).filter((u) => u.recentLogin && new Date(u.recentLogin).getTime() >= weekAgo).length,
+        last7: all.last7 ?? 0,
       });
     } catch { /* KPI refresh is non-critical */ }
-  }, [api]);
+  }, [api, bizFilter]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { void loadKpis(); }, [loadKpis]);
@@ -135,7 +143,7 @@ export default function UsersView() {
     const t = setTimeout(() => setSearch(searchInput.trim()), 350);
     return () => clearTimeout(t);
   }, [searchInput]);
-  useEffect(() => { setPage(1); }, [search, roleFilter, statusFilter]);
+  useEffect(() => { setPage(1); }, [search, bizFilter, roleFilter, statusFilter]);
 
   const runAction = async (u: UserRow, action: string, done: string) => {
     setBusyId(u.id);
@@ -197,7 +205,9 @@ export default function UsersView() {
     { label: "Logged in last 7d", value: kpis.last7, icon: Clock3, tone: "pine" as const },
   ];
 
-  const hasFilters = search !== "" || roleFilter !== "all" || statusFilter !== "all";
+  const bizName = bizFilter !== "all" ? bizList.find((b) => b.id === bizFilter)?.name ?? "" : "";
+  const scoped = bizFilter !== "all";
+  const hasFilters = search !== "" || scoped || roleFilter !== "all" || statusFilter !== "all";
 
   return (
     <div className="space-y-4">
@@ -221,6 +231,19 @@ export default function UsersView() {
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Select value={bizFilter} onValueChange={setBizFilter}>
+            <SelectTrigger className="w-[230px] h-9" aria-label="Filter by business">
+              <SelectValue placeholder="All businesses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All businesses</SelectItem>
+              {bizList.map((b) => (
+                <SelectItem key={b.id} value={b.id}>
+                  {b.name}{b.count > 0 ? ` · ${b.count} user${b.count === 1 ? "" : "s"}` : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Select value={roleFilter} onValueChange={setRoleFilter}>
             <SelectTrigger className="w-[170px] h-9" aria-label="Filter by role">
               <SelectValue placeholder="All roles" />
@@ -249,7 +272,13 @@ export default function UsersView() {
       <div className="panel">
         <div className="panel-header">
           <h2 className="panel-title flex items-center gap-2"><Users className="h-4 w-4 text-brass" /> Users</h2>
-          <span className="text-xs text-muted-ink">{total} across all businesses</span>
+          {scoped ? (
+            <span className="badge border-pine-700/40 bg-pine-100 text-pine-700 flex items-center gap-1.5">
+              <Building2 className="h-3 w-3" /> {total} in {bizName || "selected business"} — isolated view
+            </span>
+          ) : (
+            <span className="text-xs text-muted-ink">{total} across all businesses</span>
+          )}
         </div>
         {loading ? (
           <Loading label="Loading users…" />
@@ -259,7 +288,11 @@ export default function UsersView() {
           <EmptyState
             icon={Users}
             title={hasFilters ? "No users match these filters" : "No users yet"}
-            hint={hasFilters ? "Try clearing the search or switching the role/status filters." : "Users are created when businesses are onboarded."}
+            hint={hasFilters
+              ? "Try clearing the search, picking a different business, or switching the role/status filters."
+              : scoped
+                ? "This business has no staff accounts yet — they are created from the business onboarding."
+                : "Users are created when businesses are onboarded."}
           />
         ) : (
           <div className="overflow-x-auto">
@@ -267,7 +300,7 @@ export default function UsersView() {
               <thead>
                 <tr>
                   <th className="th">User</th>
-                  <th className="th">Business</th>
+                  {!scoped && <th className="th">Business</th>}
                   <th className="th">Role</th>
                   <th className="th">Status</th>
                   <th className="th">Last login</th>
@@ -296,14 +329,14 @@ export default function UsersView() {
                       </div>
                     </td>
                     <td className="td">
-                      {u.property ? (
+                      {!scoped && (u.property ? (
                         <>
                           <span className="block text-[13px] text-ink">{u.property.name}</span>
                           <span className="block text-[11px] text-muted-ink">{u.property.city || "—"}</span>
                         </>
                       ) : (
                         <span className="text-muted-ink text-xs">—</span>
-                      )}
+                      ))}
                     </td>
                     <td className="td">
                       <span className={`badge capitalize ${ROLE_STYLES[u.role] ?? "border-line-strong bg-plaster text-muted-ink"}`}>

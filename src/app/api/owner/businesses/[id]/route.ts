@@ -49,7 +49,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     subscription: ent.subscription,
     entitlements: { features: ent.features, limits: ent.limits, addons: ent.addons, overrides: ent.overrides, writable: ent.writable, warning: ent.warning },
     usage: { rooms: roomCount, staff: property.staff.length, bookings: resCount, whatsappMsgs: waCount },
-    staff: property.staff.map((s) => ({ id: s.id, name: s.name, email: s.email, role: s.role, active: s.active, lastLoginAt: s.lastLoginAt })),
+    staff: property.staff.map((s) => ({ id: s.id, name: s.name, email: s.email, phone: s.phone, role: s.role, active: s.active, mustChangePassword: s.mustChangePassword, lastLoginAt: s.lastLoginAt })),
     checklist: property.checklist,
     whatsapp: property.whatsappConfig
       ? {

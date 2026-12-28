@@ -69,7 +69,7 @@ interface BizDetail {
     warning: string | null;
   };
   usage: { rooms: number; staff: number; bookings: number; whatsappMsgs: number };
-  staff: { id: string; name: string; email: string; role: string; active: boolean; lastLoginAt: string | null }[];
+  staff: { id: string; name: string; email: string; phone: string; role: string; active: boolean; mustChangePassword: boolean; lastLoginAt: string | null }[];
   checklist: { roomsAdded: boolean; staffCreated: boolean; otaConnected: boolean; firstBooking: boolean; credentialsSent: boolean; whatsappConnected: boolean };
   whatsapp: {
     displayPhone: string; phoneNumberId: string; wabaId: string;
@@ -94,6 +94,15 @@ const STATUS_OPTIONS = ["active", "trial", "overdue", "suspended", "cancelled", 
 const PROPERTY_TYPES = ["Hotel", "Resort", "Homestay", "Serviced Apartments", "Boutique Hotel"];
 const LIMIT_LABELS: Record<string, string> = {
   rooms: "Rooms", staff: "Staff", properties: "Properties", ota_channels: "OTA channels", whatsapp_msgs: "WhatsApp msgs/mo",
+};
+
+/* Staff role badges for the business-detail Users tab (same palette as the console Users page). */
+const ROLE_ORDER = ["hotel_admin", "front_desk", "housekeeping", "restaurant_staff"] as const;
+const ROLE_BADGE: Record<string, string> = {
+  hotel_admin: "border-pine-700/40 bg-pine-100 text-pine-700",
+  front_desk: "border-brass/40 bg-brass-50 text-brass",
+  housekeeping: "border-ok/40 bg-ok/10 text-ok",
+  restaurant_staff: "border-warn/40 bg-warn/10 text-warn",
 };
 
 /** Adapter: build a row-shaped item from the detail payload so row dialogs work from the drawer too. */
@@ -186,6 +195,13 @@ export default function BusinessesView() {
   const [waForm, setWaForm] = useState({ displayPhone: "", phoneNumberId: "", wabaId: "", accessToken: "", verifyToken: "" });
   const [waBusy, setWaBusy] = useState<WaActionKind | "">("");
   const [waConfirmDisconnect, setWaConfirmDisconnect] = useState(false);
+
+  /* Per-role staff counts for the detail drawer's Users tab */
+  const roleCounts = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const s of detail?.staff ?? []) c[s.role] = (c[s.role] ?? 0) + 1;
+    return c;
+  }, [detail]);
 
   const pageSize = 10;
 
@@ -998,21 +1014,45 @@ export default function BusinessesView() {
 
                 {/* ═══ USERS — staff accounts of this business ═══════════ */}
                 <TabsContent value="users" className="pt-3">
-                  <SectionHead icon={Users} title="Users" sub={`${detail.staff.length} staff account${detail.staff.length === 1 ? "" : "s"} in this workspace.`} />
+                  <SectionHead
+                    icon={Users}
+                    title="Users"
+                    sub={`${detail.staff.length} staff account${detail.staff.length === 1 ? "" : "s"} — only ${detail.business.name}'s accounts, never mixed with any other business.`}
+                  />
+                  {detail.staff.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 pb-3">
+                      <span className="badge border-pine-700/40 bg-pine-100 text-pine-700 flex items-center gap-1.5">
+                        <Building2 className="h-3 w-3" /> {detail.business.name} only
+                      </span>
+                      {ROLE_ORDER.filter((r) => (roleCounts[r] ?? 0) > 0).map((r) => (
+                        <span key={r} className={`badge capitalize ${ROLE_BADGE[r] ?? "border-line-strong bg-plaster text-muted-ink"}`}>
+                          {roleCounts[r]} {r.replace(/_/g, " ")}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   {detail.staff.length === 0 ? (
-                    <EmptyState icon={Users} title="No staff accounts yet" hint="Staff created for this business will appear here." />
+                    <EmptyState icon={Users} title="No staff accounts yet" hint="Staff created for this business will appear here — isolated to this business only." />
                   ) : (
                     <div className="overflow-x-auto max-h-96 overflow-y-auto scroll-slim rounded-md border border-line">
-                      <table className="w-full min-w-[560px]">
+                      <table className="w-full min-w-[760px]">
                         <thead className="sticky top-0 z-10">
-                          <tr><th className="th">Name</th><th className="th">Email</th><th className="th">Role</th><th className="th">Status</th><th className="th">Last login</th></tr>
+                          <tr><th className="th">Name</th><th className="th">Email</th><th className="th">Phone</th><th className="th">Role</th><th className="th">Status</th><th className="th">Last login</th></tr>
                         </thead>
                         <tbody>
                           {detail.staff.map((s) => (
                             <tr key={s.id} className="transition-colors hover:bg-plaster/40">
-                              <td className="td font-medium text-pine">{s.name}</td>
-                              <td className="td text-muted-ink">{s.email}</td>
-                              <td className="td"><span className="badge border-line-strong bg-plaster text-muted-ink capitalize">{s.role.replace(/_/g, " ")}</span></td>
+                              <td className="td font-medium text-pine">
+                                <span className="flex items-center gap-1.5">
+                                  {s.name}
+                                  {s.mustChangePassword && (
+                                    <span className="badge border-warn/40 bg-warn/10 text-warn" title="Signed in on a temporary password — must set a permanent one on first login">Temp password</span>
+                                  )}
+                                </span>
+                              </td>
+                              <td className="td text-muted-ink break-all">{s.email}</td>
+                              <td className="td text-muted-ink whitespace-nowrap">{s.phone || "—"}</td>
+                              <td className="td"><span className={`badge capitalize ${ROLE_BADGE[s.role] ?? "border-line-strong bg-plaster text-muted-ink"}`}>{s.role.replace(/_/g, " ")}</span></td>
                               <td className="td"><StatusBadge status={s.active ? "active" : "suspended"} /></td>
                               <td className="td whitespace-nowrap text-muted-ink">{s.lastLoginAt ? fmtDateTime(s.lastLoginAt) : "never"}</td>
                             </tr>
