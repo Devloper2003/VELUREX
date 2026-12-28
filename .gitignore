@@ -53,6 +53,10 @@ prompt
 server.log
 # Skills directory
 /skills/
+# ── Cloudflare Workers (OpenNext) build output & local state ─────────────────
+/.open-next/
+/.wrangler/
+.dev.vars
 # ── Deployment hygiene: internal artifacts & secrets — NEVER push ──────────
 # Secrets live in .env (already ignored above); these are local-only docs,
 # QA evidence, sandbox tooling and stale local DB binaries.

@@ -1,0 +1,33 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Velurex HMS — Cloudflare Workers (via OpenNext)
+//
+// Deploy:
+//   1. bunx wrangler login                    (one-time)
+//   2. wrangler secret put DATABASE_URL       (Neon POOLED url)
+//   3. wrangler secret put AUTH_SECRET
+//   4. wrangler secret put APP_ENCRYPTION_KEY
+//   5. bun run deploy:cf                      (build + deploy)
+//
+// Secrets are NOT stored here — use `wrangler secret put`, or set them in the
+// Cloudflare dashboard (Workers → velurex-hms → Settings → Variables).
+// Local preview: copy .dev.vars.example → .dev.vars, then `bun run preview:cf`.
+// ─────────────────────────────────────────────────────────────────────────────
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "velurex-hms",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2025-03-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    // Non-secret runtime flags only. Secrets (DATABASE_URL, AUTH_SECRET,
+    // APP_ENCRYPTION_KEY, RAZORPAY_*, WHATSAPP_*) go in `wrangler secret put`.
+    "NEXT_PUBLIC_APP_NAME": "Velurex HMS"
+  }
+}

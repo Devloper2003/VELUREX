@@ -1,0 +1,5 @@
+# Local `bun run preview:cf` only (never commit real secrets).
+# Copy to .dev.vars and fill in.
+DATABASE_URL="postgresql://user:password@ep-xxx-pooler.region.aws.neon.tech/neondb?sslmode=require"
+AUTH_SECRET="replace-me"
+APP_ENCRYPTION_KEY="replace-me-64-hex-chars"

@@ -1,0 +1,11 @@
+node_modules
+.next
+.open-next
+.wrangler
+db
+.git
+.env
+.dev.vars
+*.log
+mini-services/realtime-service/node_modules
+examples

@@ -1,0 +1,19 @@
+# ── Velurex HMS — Render blueprint ────────────────────────────────────────────
+# New Blueprint → pick this repo → Render builds the Dockerfile and wires env.
+# Set the sync:false values in the dashboard after the first sync.
+
+services:
+  - type: web
+    name: velurex-hms
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false # Neon pooled connection string
+      - key: DIRECT_URL
+        sync: false # Neon direct connection string
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: APP_ENCRYPTION_KEY
+        generateValue: true

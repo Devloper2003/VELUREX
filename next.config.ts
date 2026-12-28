@@ -55,6 +55,16 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: true,
   },
   reactStrictMode: false,
+  // Cloudflare Workers build (BUILD_TARGET=cloudflare): the Node sharp-based
+  // image optimizer cannot run in workerd, so serve original images instead.
+  // All other targets keep the default optimized pipeline.
+  images: process.env.BUILD_TARGET === "cloudflare" ? { unoptimized: true } : undefined,
+  // Same condition: swap `sharp` (native libvips binary, used only by the KOT
+  // WhatsApp receipt renderer) for a stub that throws a clear runtime error,
+  // so esbuild/OpenNext can bundle the worker without the native module.
+  ...(process.env.BUILD_TARGET === "cloudflare"
+    ? { turbopack: { resolveAlias: { sharp: "./src/lib/sharp-stub.ts" } } }
+    : {}),
   async headers() {
     return [
       {

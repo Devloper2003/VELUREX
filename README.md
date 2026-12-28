@@ -61,15 +61,30 @@ The app is a single-page application: login, tenant dashboard and owner console 
 
 Production runs on **Neon PostgreSQL** (schema: `prisma/schema.prisma`, provider `postgresql`). Core hotel tables: `Property, Staff, RoomType, Room, Guest, RatePlan, Reservation, FolioItem, Payment, HousekeepingTask, MaintenanceTicket, MenuItem, PosOrder, NightAuditLog, ActivityLog, PromoCode, WhatsAppMessage`. The SaaS layer adds `Plan, Subscription, SubscriptionAddon, FeatureOverride, Invoice, Coupon, SupportTicket, Announcement, PlatformUser, PlatformAuditLog, PlatformSetting` and more.
 
-## 🚢 Deployment (Vercel + Neon)
+## 🚢 Deployment (multiple platforms)
 
-1. **Import** the repo into Vercel (framework auto-detects Next.js).
-2. **Environment variables** (Project → Settings → Environment Variables):
+The repo ships ready-to-deploy configs for **Cloudflare Workers, Vercel, Docker (any VPS/PaaS), Render and bare Node**. Full step-by-step instructions, platform matrix and Workers limitations live in [`DEPLOYMENT.md`](./DEPLOYMENT.md).
+
+Quick paths:
+
+```bash
+# Cloudflare Workers (OpenNext adapter + Prisma Neon HTTP driver)
+bunx wrangler login
+bunx wrangler secret put DATABASE_URL && bunx wrangler secret put AUTH_SECRET && bunx wrangler secret put APP_ENCRYPTION_KEY
+bun run deploy:cf
+
+# Docker — app + PostgreSQL in one command (any VPS / Render / Railway / Fly / Cloud Run)
+cp .env.example .env && docker compose up -d
+
+# Vercel — import the repo, set the env vars below, deploy
+```
+
+Environment variables (Project/Worker → Settings → Variables/Secrets):
 
    | Key | Value |
    |---|---|
    | `DATABASE_URL` | Neon **pooled** connection string |
-   | `DIRECT_URL` | Neon **direct** connection string |
+   | `DIRECT_URL` | Neon **direct** connection string (non-Neon hosts: same as `DATABASE_URL`) |
    | `AUTH_SECRET` | `openssl rand -base64 48` output |
    | `APP_ENCRYPTION_KEY` | `openssl rand -hex 32` output |
 
@@ -111,10 +126,18 @@ src/
     page.tsx             # login ⇄ app shell (single-page app)
   components/
     auth/ shell/ views/ owner/
-  lib/                   # auth (JWT + CSRF + TOTP), db, entitlements, format, offline-queue, whatsapp…
+  lib/                   # auth (JWT + CSRF + TOTP), db (runtime-adaptive Prisma:
+                         # Neon HTTP driver on Cloudflare Workers, standard client
+                         # on Node), entitlements, format, offline-queue, whatsapp…
   proxy.ts               # route-level JWT/CSRF gate (Next 16 proxy convention)
 prisma/                  # schema
 public/                  # sw.js, manifest, brand images
+wrangler.jsonc           # Cloudflare Workers config (OpenNext)
+open-next.config.ts      # OpenNext adapter config
+Dockerfile               # portable production image (any Docker host)
+docker-compose.yml       # app + PostgreSQL one-command stack
+render.yaml              # Render blueprint
+DEPLOYMENT.md            # per-platform deployment guide
 ```
 
 ## 🎨 Design system

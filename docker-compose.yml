@@ -1,0 +1,52 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Velurex HMS — one-command local/self-hosted stack (app + PostgreSQL)
+#
+#   cp .env.example .env       # fill in at least AUTH_SECRET + APP_ENCRYPTION_KEY
+#   docker compose up -d
+#   → http://localhost:3000  (health: /api/health)
+#
+# For the optional realtime gateway (socket.io), also:
+#   docker compose --profile realtime up -d
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: velurex
+      POSTGRES_PASSWORD: velurex
+      POSTGRES_DB: velurex
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U velurex -d velurex"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://velurex:velurex@db:5432/velurex?sslmode=disable
+      DIRECT_URL: postgresql://velurex:velurex@db:5432/velurex?sslmode=disable
+      AUTH_SECRET: ${AUTH_SECRET:-change-me-openssl-rand-base64-48}
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-change-me-openssl-rand-hex-32}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  realtime:
+    profiles: ["realtime"]
+    build: ./mini-services/realtime-service
+    restart: unless-stopped
+    ports:
+      - "3003:3003"
+    environment:
+      REALTIME_TOKEN: ${REALTIME_TOKEN:-local-dev-token}
+
+volumes:
+  pgdata:
