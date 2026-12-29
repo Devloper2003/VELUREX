@@ -12,6 +12,15 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.12.4] — 2026-12-29 · Pinned
+
+### Fixed — sidebar actually frozen now
+- **Root cause found.** The global `overflow-x: hidden` rule on `html, body` turned the page into a scroll container, which silently disables `position: sticky` for every descendant — so the platform-console sidebar (and topbar) still moved up/down with the page despite the sticky classes.
+- **`overflow-x: clip` instead of `hidden`** on `html, body`: same no-horizontal-scroll protection, but without creating a scroll container, so sticky works again everywhere (sidebar, topbar, booking summary). Browsers without `clip` fall back to `hidden`.
+- **Belt & suspenders:** the desktop sidebar in both the platform console (`OwnerShell`) and the tenant app (`AppShell`) is now `position: fixed` (`fixed inset-y-0 left-0 z-40 w-64`) with the content column offset by `md:ml-64` — the sidebar is pinned to the viewport and can never scroll away, no matter what overflow rules exist. Mobile drawer behaviour is unchanged.
+
+---
+
 ## [2.12.3] — 2026-12-29 · Full Frame
 
 ### Layout — everything fits the screen

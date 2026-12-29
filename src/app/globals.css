@@ -387,9 +387,15 @@
 
 /* ─── All-device friendliness (mobile / tablet polish) ───────────────────── */
 
-/* Never let a stray wide element break the page horizontally on phones. */
+/* Never let a stray wide element break the page horizontally on phones.
+   NOTE: `hidden` alone turns html/body into a scroll container, which silently
+   breaks every `position: sticky` descendant (sidebar/topbar scroll away with
+   the page). `clip` gives the same no-horizontal-scroll behaviour WITHOUT
+   creating a scroll container, so sticky keeps working; browsers that don't
+   support `clip` fall back to the `hidden` value declared before it. */
 html, body {
   overflow-x: hidden;
+  overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
 }
 body {

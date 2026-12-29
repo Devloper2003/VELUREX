@@ -436,8 +436,8 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen flex bg-plaster">
-      {/* Desktop sidebar */}
-      <div className="hidden md:block sticky top-0 h-screen">{sidebar}</div>
+      {/* Desktop sidebar — fixed to the viewport so it never scrolls with the page */}
+      <div className="hidden md:block fixed inset-y-0 left-0 z-40 w-64">{sidebar}</div>
 
       {/* Mobile drawer */}
       <AnimatePresence>
@@ -459,7 +459,7 @@ export function AppShell() {
         )}
       </AnimatePresence>
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 md:ml-64">
       {/* Topbar */}
         <header className="sticky top-0 z-30 bg-panel border-b border-line-strong">
           <div className="h-16 flex items-center gap-3 px-4 lg:px-6">

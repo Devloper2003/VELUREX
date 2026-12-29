@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.12.3";
+export const APP_VERSION = "2.12.4";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Full Frame";
+export const APP_RELEASE_CODENAME = "Pinned";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,15 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.12.4",
+    date: "2026-12-29",
+    codename: "Pinned",
+    highlights: [
+      "Sidebar truly frozen now — the global `overflow-x: hidden` rule on html/body was silently breaking position:sticky, so the platform-console sidebar still moved up/down with the page. The rule now uses `overflow-x: clip` (same no-horizontal-scroll behaviour, no scroll container) and both shells pin the sidebar with position:fixed, so it can never scroll away regardless of any ancestor overflow rule",
+      "Bonus: the sticky topbar in both shells (and any other sticky element) sticks to the viewport again — same root cause",
+    ],
+  },
   {
     version: "2.12.3",
     date: "2026-12-29",
