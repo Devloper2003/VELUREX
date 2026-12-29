@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.13.1";
+export const APP_VERSION = "2.13.2";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Delivery Proof";
+export const APP_RELEASE_CODENAME = "Steady Send";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,15 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.13.2",
+    date: "2026-12-29",
+    codename: "Steady Send",
+    highlights: [
+      "Fixed: Send custom message (WhatsApp Business page) could answer an opaque 500. Two causes closed — the plan/entitlement lookup no longer crashes on a damaged plan row or a deleted plan (it degrades to no-plan instead), and the route now returns the real reason as a readable message instead of a blank 500",
+      "Honest toasts — a message Meta refused is reported with the TEST-number recipient-list fix, a simulated message says it was not sent, and an accepted message says exactly that (accepted, delivery shown in the log)",
+    ],
+  },
   {
     version: "2.13.1",
     date: "2026-12-29",

@@ -52,6 +52,20 @@ function defaultBody(
  * optional reservationId personalises the copy and links the log entry.
  */
 export async function POST(req: NextRequest) {
+  try {
+    return await handle(req);
+  } catch (e) {
+    // Never an opaque 500: the toast shows the real cause so it can be acted on.
+    console.error("[whatsapp/send]", e);
+    const msg = e instanceof Error ? e.message : String(e);
+    return NextResponse.json(
+      { error: `Could not send the WhatsApp message: ${msg.slice(0, 300)}`, detail: msg.slice(0, 300) },
+      { status: 500 },
+    );
+  }
+}
+
+async function handle(req: NextRequest) {
   const auth = await requireAuth(req, ["hotel_admin", "front_desk"]);
   if ("error" in auth) return auth.error;
   const propertyId = auth.session.propertyId;
@@ -138,5 +152,10 @@ export async function POST(req: NextRequest) {
     reservationId: body?.reservationId ?? null,
   });
 
-  return NextResponse.json({ message }, { status: 201 });
+  // "failed" is a real outcome (Meta refused) — say why instead of a bland 201.
+  const raw = message as unknown as { error?: string };
+  if (message.status === "failed" && raw.error) {
+    return NextResponse.json({ error: raw.error, message }, { status: 502 });
+  }
+  return NextResponse.json({ message, delivery: message.status === "sent" ? "accepted" : message.status === "mock" ? "simulated" : "failed" }, { status: 201 });
 }

@@ -223,11 +223,33 @@ export default function WhatsAppView() {
     }
     setSending(true);
     try {
-      await api("/api/whatsapp/send", {
+      const r = await api<{ message: { status: string }; delivery?: string }>("/api/whatsapp/send", {
         method: "POST",
         body: JSON.stringify({ toPhone: customPhone.trim(), templateName: "custom", body: customBody.trim() }),
       });
-      toast({ title: "Message sent" });
+      const st = r.message?.status;
+      if (st === "failed") {
+        toast({
+          title: "Message not sent",
+          description: "Meta did not accept it. If the connected line is Meta's TEST number, add this recipient under Meta App Dashboard → WhatsApp → API Setup → “To” (manage phone number list), then try again.",
+          variant: "destructive",
+          duration: 14000,
+        });
+        load();
+        return;
+      }
+      if (st === "mock") {
+        toast({ title: "Simulated (mock) message", description: "No live WhatsApp connection — it was logged, not sent." });
+        setDialogOpen(false);
+        setCustomPhone("");
+        setCustomBody("");
+        load();
+        return;
+      }
+      toast({
+        title: "Message accepted by Meta",
+        description: "Delivered only if the number is on WhatsApp (and, with Meta's TEST number, on the app's recipient list). Check the Message log for the final status.",
+      });
       setDialogOpen(false);
       setCustomPhone("");
       setCustomBody("");

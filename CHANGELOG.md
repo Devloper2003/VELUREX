@@ -12,6 +12,15 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.13.2] — 2026-12-29 · Steady Send
+
+### Fixed — "Send custom message" → Request failed (500)
+- **Cause (reproduced):** the plan/entitlement lookup used by `/api/whatsapp/send` parsed the plan's `features` JSON and dereferenced the subscription's plan without guards — a damaged plan row (or a plan deleted from the plan editor) threw and the route died with a blank 500.
+- **Fix:** the lookup is null-safe and JSON-safe now (such a subscription degrades to "no plan" instead of crashing), and the send route wraps its body so any remaining failure comes back as a readable message — never an opaque 500.
+- Toasts tell the truth: refused (with the TEST-number recipient-list fix), simulated, or accepted.
+
+---
+
 ## [2.13.1] — 2026-12-29 · Delivery Proof
 
 ### Fixed — WhatsApp test message "sent" but never arrives

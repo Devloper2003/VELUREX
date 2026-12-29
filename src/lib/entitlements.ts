@@ -72,9 +72,17 @@ export async function getTenantEntitlements(propertyId: string): Promise<Entitle
     include: { plan: { select: PLAN_CORE_SELECT } },
   });
 
-  const planFeatures = subscription?.plan?.features
-    ? (JSON.parse(subscription.plan.features) as Record<string, boolean | number | string>)
-    : {};
+  // Null-safe: a subscription whose plan row was deleted (plan editor) must not
+  // crash every guard that reads it — treat it as "no plan" instead.
+  const subPlan = (subscription && subscription.plan) ? subscription.plan : null;
+  let planFeatures: Record<string, boolean | number | string> = {};
+  if (subPlan?.features) {
+    try {
+      planFeatures = JSON.parse(subPlan.features) as Record<string, boolean | number | string>;
+    } catch {
+      planFeatures = {};
+    }
+  }
 
   const addons = await db.subscriptionAddon.findMany({ where: { propertyId, active: true } });
   const overrides = await db.featureOverride.findMany({ where: { propertyId } });
@@ -108,7 +116,7 @@ export async function getTenantEntitlements(propertyId: string): Promise<Entitle
     rooms_pack: "rooms", staff_pack: "staff", whatsapp_pack: "whatsapp_msgs", ota_pack: "ota_channels",
   };
 
-  const planCode = subscription?.plan?.code ?? "";
+  const planCode = subPlan?.code ?? "";
   const addonList = addons.map((a) => ({
     addonKey: a.addonKey, label: a.label, qty: a.qty, price: a.price, oneOff: a.oneOff,
   }));
@@ -162,11 +170,11 @@ export async function getTenantEntitlements(propertyId: string): Promise<Entitle
   let status = subscription?.status ?? "none";
   let graceDaysLeft: number | null = null;
 
-  if (status === "trial" && subscription?.trialEndsAt && subscription.trialEndsAt.getTime() < now) {
+  if (status === "trial" && subscription?.trialEndsAt && new Date(subscription.trialEndsAt).getTime() < now) {
     status = "overdue"; // trial lapsed → grace window before suspension
   }
   if (status === "overdue" && subscription?.renewalAt) {
-    const graceEnd = subscription.renewalAt.getTime() + graceDays * 86400000;
+    const graceEnd = new Date(subscription.renewalAt).getTime() + graceDays * 86400000;
     graceDaysLeft = Math.max(0, Math.ceil((graceEnd - now) / 86400000));
     if (now > graceEnd) status = "suspended_readonly"; // past grace → read-only until paid/suspended
   }
@@ -174,11 +182,11 @@ export async function getTenantEntitlements(propertyId: string): Promise<Entitle
   let warning: string | null = null;
   let trialDaysLeft: number | null = null;
   if (status === "trial" && subscription?.trialEndsAt) {
-    trialDaysLeft = Math.max(0, Math.ceil((subscription.trialEndsAt.getTime() - now) / 86400000));
+    trialDaysLeft = Math.max(0, Math.ceil((new Date(subscription.trialEndsAt).getTime() - now) / 86400000));
     if (trialDaysLeft <= 7) warning = `Your free trial ends in ${trialDaysLeft} day${trialDaysLeft === 1 ? "" : "s"}. Choose a plan to keep your workspace.`;
   }
   if (status === "overdue" && subscription?.renewalAt) {
-    const overdueDays = Math.max(1, Math.ceil((now - subscription.renewalAt.getTime()) / 86400000));
+    const overdueDays = Math.max(1, Math.ceil((now - new Date(subscription.renewalAt).getTime()) / 86400000));
     warning = `Payment overdue by ${overdueDays} day${overdueDays === 1 ? "" : "s"}. Please pay now — ${graceDaysLeft === 0 ? "your workspace is read-only until then" : `read-only starts in ${graceDaysLeft} day${graceDaysLeft === 1 ? "" : "s"}`}.`;
   }
   if (status === "suspended") {
@@ -191,13 +199,13 @@ export async function getTenantEntitlements(propertyId: string): Promise<Entitle
   const value: Entitlements = {
     features: planFeatures,
     limits,
-    plan: subscription?.plan
-      ? { id: subscription.plan.id, code: subscription.plan.code, name: subscription.plan.name, monthlyPrice: subscription.plan.monthlyPrice }
+    plan: subPlan
+      ? { id: subPlan.id, code: subPlan.code, name: subPlan.name, monthlyPrice: subPlan.monthlyPrice }
       : null,
     subscription: subscription
       ? {
-          id: subscription.id, planId: subscription.planId, planCode: subscription.plan.code,
-          planName: subscription.plan.name, monthlyPrice: subscription.plan.monthlyPrice,
+          id: subscription.id, planId: subscription.planId, planCode: subPlan?.code ?? "",
+          planName: subPlan?.name ?? "", monthlyPrice: subPlan?.monthlyPrice ?? 0,
           cycle: subscription.cycle, status: subscription.status, startedAt: subscription.startedAt,
           renewalAt: subscription.renewalAt, trialEndsAt: subscription.trialEndsAt,
           autoRenew: subscription.autoRenew, pendingPlanId: subscription.pendingPlanId,
