@@ -354,7 +354,7 @@ export default function AddBusinessView() {
   /* ═══ WIZARD ════════════════════════════════════════════════════════ */
 
   return (
-    <div className="max-w-3xl mx-auto pb-2">
+    <div className="max-w-5xl mx-auto pb-2">
       {/* stepper header */}
       <div className="panel px-4 py-4 sm:px-6">
         <ol className="flex items-start">
@@ -394,8 +394,8 @@ export default function AddBusinessView() {
 
       {/* ── STEP 1 · business details ─────────────────────────────────── */}
       {step === 0 && (
-        <div className="mt-4 space-y-4">
-          <div className="panel">
+        <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          <div className="panel min-w-0">
             <div className="panel-header">
               <h2 className="panel-title flex items-center gap-2"><Building2 className="h-4 w-4 text-brass" /> Identity</h2>
             </div>
@@ -420,7 +420,7 @@ export default function AddBusinessView() {
             </div>
           </div>
 
-          <div className="panel">
+          <div className="panel min-w-0">
             <div className="panel-header">
               <h2 className="panel-title flex items-center gap-2"><MapPin className="h-4 w-4 text-brass" /> Location &amp; contact</h2>
             </div>
@@ -456,8 +456,8 @@ export default function AddBusinessView() {
 
       {/* ── STEP 2 · admin account ────────────────────────────────────── */}
       {step === 1 && (
-        <div className="mt-4 space-y-4">
-          <div className="panel">
+        <div className="mt-4 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] gap-4 items-start">
+          <div className="panel min-w-0">
             <div className="panel-header">
               <h2 className="panel-title flex items-center gap-2"><UserRound className="h-4 w-4 text-brass" /> Admin account</h2>
             </div>
@@ -478,7 +478,7 @@ export default function AddBusinessView() {
             </div>
           </div>
 
-          <div className="rounded-lg border border-brass/30 bg-brass-50/60 px-4 py-3.5 flex items-start gap-3">
+          <div className="rounded-lg border border-brass/30 bg-brass-50/60 px-4 py-3.5 flex items-start gap-3 lg:mt-[52px]">
             <span className="icon-chip shrink-0"><Info className="h-4 w-4" /></span>
             <div className="text-[13px] leading-relaxed">
               <p className="font-semibold text-pine">No password needed — it&apos;s generated for you</p>
@@ -493,8 +493,8 @@ export default function AddBusinessView() {
 
       {/* ── STEP 3 · plan & billing ───────────────────────────────────── */}
       {step === 2 && (
-        <div className="mt-4 space-y-4">
-          <div className="panel">
+        <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          <div className="panel min-w-0">
             <div className="panel-header">
               <h2 className="panel-title flex items-center gap-2"><Sparkles className="h-4 w-4 text-brass" /> Plan</h2>
             </div>
@@ -506,7 +506,7 @@ export default function AddBusinessView() {
               ) : plans.length === 0 ? (
                 <p className="text-sm text-danger">No active plans found — create one under Subscriptions first.</p>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {plans.map((p) => {
                     const selected = form.planId === p.id;
                     const chips = planLimitChips(p);
@@ -545,7 +545,7 @@ export default function AddBusinessView() {
             </div>
           </div>
 
-          <div className="panel">
+          <div className="panel min-w-0">
             <div className="panel-header">
               <h2 className="panel-title flex items-center gap-2"><Wallet className="h-4 w-4 text-brass" /> Billing</h2>
             </div>

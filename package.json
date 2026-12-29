@@ -1,6 +1,6 @@
 {
   "name": "nextjs_tailwind_shadcn_ts",
-  "version": "2.12.2",
+  "version": "2.12.3",
   "private": true,
   "engines": {
     "node": ">=20.9.0"

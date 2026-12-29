@@ -706,12 +706,12 @@ export default function BusinessesView() {
 
       {/* ── detail dialog — tabbed workspace ────────────────────────────── */}
       <Dialog open={detailId !== null} onOpenChange={closeDetail}>
-        <DialogContent className="max-w-4xl max-h-[88vh] overflow-y-auto scroll-slim bg-panel">
+        <DialogContent className="max-w-4xl sm:max-w-4xl w-[calc(100%-2rem)] max-h-[92dvh] overflow-hidden flex flex-col bg-panel">
           {detailLoading && <Loading label="Loading business…" />}
           {detailErr && <ErrorState message={detailErr} onRetry={() => detailId && void loadDetail(detailId)} />}
           {detail && (
             <>
-              <DialogHeader>
+              <DialogHeader className="shrink-0">
                 <DialogTitle className="font-display text-xl text-pine flex flex-wrap items-center gap-2">
                   {detail.business.name}
                   <StatusBadge status={detail.business.status} />
@@ -723,14 +723,14 @@ export default function BusinessesView() {
               </DialogHeader>
 
               {detail.entitlements.warning && (
-                <div className="flex items-start gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-[13px] text-warn">
+                <div className="flex items-start gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-[13px] text-warn shrink-0">
                   <LifeBuoy className="h-4 w-4 mt-0.5 shrink-0" />
                   <span>{detail.entitlements.warning}</span>
                 </div>
               )}
 
-              <Tabs defaultValue="overview">
-                <TabsList className="flex-wrap h-auto">
+              <Tabs defaultValue="overview" className="flex-1 min-h-0 flex flex-col">
+                <TabsList className="flex-wrap h-auto shrink-0">
                   <TabsTrigger value="overview">Overview</TabsTrigger>
                   <TabsTrigger value="subscription">Subscription</TabsTrigger>
                   <TabsTrigger value="users">Users</TabsTrigger>
@@ -739,7 +739,7 @@ export default function BusinessesView() {
                 </TabsList>
 
                 {/* ═══ OVERVIEW — snapshot + editable info + notes ═══════ */}
-                <TabsContent value="overview" className="space-y-4 pt-3">
+                <TabsContent value="overview" className="space-y-4 pt-3 flex-1 min-h-0 overflow-y-auto scroll-slim">
                   {/* snapshot grid */}
                   <section>
                     <SectionHead icon={HeartPulse} title="Snapshot" sub="Key facts about this tenant, updated live." />
@@ -855,7 +855,7 @@ export default function BusinessesView() {
                 </TabsContent>
 
                 {/* ═══ SUBSCRIPTION — plan, limits, features, invoices ═══ */}
-                <TabsContent value="subscription" className="space-y-4 pt-3">
+                <TabsContent value="subscription" className="space-y-4 pt-3 flex-1 min-h-0 overflow-y-auto scroll-slim">
                   {/* current plan card */}
                   <section className="rounded-lg border border-line bg-plaster/50 p-4 flex flex-col sm:flex-row sm:items-center gap-4">
                     <div className="flex-1 min-w-0">
@@ -1013,7 +1013,7 @@ export default function BusinessesView() {
                 </TabsContent>
 
                 {/* ═══ USERS — staff accounts of this business ═══════════ */}
-                <TabsContent value="users" className="pt-3">
+                <TabsContent value="users" className="pt-3 flex-1 min-h-0 overflow-y-auto scroll-slim">
                   <SectionHead
                     icon={Users}
                     title="Users"
@@ -1064,7 +1064,7 @@ export default function BusinessesView() {
                 </TabsContent>
 
                 {/* ═══ WHATSAPP — per-tenant Cloud API provisioning ══════ */}
-                <TabsContent value="whatsapp" className="space-y-4 pt-3">
+                <TabsContent value="whatsapp" className="space-y-4 pt-3 flex-1 min-h-0 overflow-y-auto scroll-slim">
                   {waLoading && <Loading label="Checking WhatsApp configuration…" />}
 
                   {!waLoading && waErr && (
@@ -1239,7 +1239,7 @@ export default function BusinessesView() {
                 </TabsContent>
 
                 {/* ═══ AUDIT TRAIL ═══════════════════════════════════════ */}
-                <TabsContent value="audit" className="pt-3">
+                <TabsContent value="audit" className="pt-3 flex-1 min-h-0 overflow-y-auto scroll-slim">
                   <SectionHead icon={History} title="Audit trail" sub="Every platform action taken on this business." />
                   {detail.auditTrail.length === 0 ? (
                     <EmptyState icon={Activity} title="No activity yet" hint="Platform actions on this business will appear here." />

@@ -684,7 +684,7 @@ async function seedPlatform(royalGrand: { id: string }) {
     { key: "company_name", value: "Velurex Technologies Pvt Ltd" },
     { key: "terms_url", value: "https://velurex.in/terms" },
     { key: "privacy_url", value: "https://velurex.in/privacy" },
-    { key: "razorpay_key_id", value: enc({ v: "rzp_live_VxL9a2bC4dE6f8" }), encrypted: true, updatedBy: "owner@velurex.in" },
+    { key: "razorpay_key_id", value: enc({ v: "rzp_test_seed_placeholder" }), encrypted: true, updatedBy: "owner@velurex.in" },
     { key: "razorpay_key_secret", value: enc({ v: "rzp_secret_seed_do_not_use" }), encrypted: true, updatedBy: "owner@velurex.in" },
     { key: "whatsapp_phone_id", value: "109988776655443" },
     { key: "whatsapp_token", value: enc({ v: "EAAG_seed_whatsapp_token" }), encrypted: true, updatedBy: "owner@velurex.in" },

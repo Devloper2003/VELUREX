@@ -10,8 +10,12 @@ import "../src/lib/env"; // canonical .env
 const db = new PrismaClient();
 
 /* Test-only throwaway password for the FAKE accounts this seeder creates in a
- * LOCAL database — never used by real tenants. Override via VLX_TEST_PASSWORD. */
-const TEST_PASSWORD = process.env.VLX_TEST_PASSWORD?.trim() || "Vlx@Test123";
+ * LOCAL database — never used by real tenants. No fixed password lives in the
+ * repo: override via VLX_TEST_PASSWORD, otherwise a random one is generated
+ * for this run and printed once. */
+const TEST_PASSWORD =
+  process.env.VLX_TEST_PASSWORD?.trim() ||
+  `Vlx@Test${Math.random().toString(36).slice(2, 8)}A1`;
 
 interface TestStaff { name: string; email: string; role: string; phone: string; temp?: boolean }
 interface TestCompany { name: string; city: string; staff: TestStaff[] }
@@ -81,6 +85,7 @@ async function seed() {
     console.log(`${c.name} (${c.city}): ${c.staff.length} staff`);
   }
   console.log("Seed done — login as sujeet@velurexhms.in to verify the console.");
+  console.log(`Throwaway test password for the fake accounts above: ${TEST_PASSWORD}`);
 }
 
 (process.argv[2] === "--clean" ? clean() : seed())

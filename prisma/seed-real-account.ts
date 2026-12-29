@@ -13,10 +13,23 @@ import { hashPassword } from "../src/lib/password";
 
 const db = new PrismaClient();
 
+/**
+ * SECURITY: the owner password is NEVER hardcoded here. Provide it at run time:
+ *   VLX_OWNER_SEED_PASSWORD='Your#Strong#Password' bun prisma/seed-real-account.ts
+ * The script refuses to run without it, so no credential ever lives in the repo.
+ */
+const OWNER_PASSWORD = process.env.VLX_OWNER_SEED_PASSWORD?.trim() ?? "";
+if (OWNER_PASSWORD.length < 8) {
+  console.error(
+    "Refusing to seed: set VLX_OWNER_SEED_PASSWORD (min 8 chars) in the environment, e.g.\n" +
+    "  VLX_OWNER_SEED_PASSWORD='Your#Strong#Password' bun prisma/seed-real-account.ts"
+  );
+  process.exit(1);
+}
+
 const REAL_OWNER = {
   name: "Velurex Owner",
   email: "owner@velurexhms.in",
-  password: "Velurex@2025",
   role: "software_owner",
 };
 
@@ -36,11 +49,11 @@ async function main() {
     data: {
       name: REAL_OWNER.name,
       email: REAL_OWNER.email,
-      passwordHash: hashPassword(REAL_OWNER.password),
+      passwordHash: hashPassword(OWNER_PASSWORD),
       role: REAL_OWNER.role,
     },
   });
-  console.log(`Real account created: ${REAL_OWNER.email} / ${REAL_OWNER.password}`);
+  console.log(`Real account created: ${REAL_OWNER.email} (password taken from VLX_OWNER_SEED_PASSWORD)`);
 }
 
 main()

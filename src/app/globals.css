@@ -219,13 +219,25 @@
 .tile-clean { background: #7ea08c; color: #f2f7f0; }
 .tile-out_of_order { background: #a44534; color: #f9ede9; }
 
-/* Custom thin scrollbars inside panels */
-.scroll-slim::-webkit-scrollbar { width: 6px; height: 6px; }
-.scroll-slim::-webkit-scrollbar-thumb { background: #d3c3a4; }
-/* Slim scrollbar on dark pine surfaces (owner sidebar) */
-.scroll-slim-pine::-webkit-scrollbar { width: 5px; }
-.scroll-slim-pine::-webkit-scrollbar-thumb { background: rgba(217, 183, 121, 0.25); border-radius: 6px; }
-.scroll-slim-pine::-webkit-scrollbar-thumb:hover { background: rgba(217, 183, 121, 0.45); }
+/* Custom scrollbars inside panels — clearly visible so every nav item stays
+   reachable on short screens (Firefox falls back to scrollbar-color). */
+.scroll-slim {
+  scrollbar-width: thin;
+  scrollbar-color: #c8a76a transparent;
+}
+.scroll-slim::-webkit-scrollbar { width: 9px; height: 9px; }
+.scroll-slim::-webkit-scrollbar-track { background: transparent; }
+.scroll-slim::-webkit-scrollbar-thumb { background: #c8a76a; border-radius: 8px; border: 2.5px solid transparent; background-clip: padding-box; }
+.scroll-slim::-webkit-scrollbar-thumb:hover { background: #a8814a; background-clip: padding-box; }
+/* Visible slim scrollbar on dark pine surfaces (owner sidebar / mobile drawer) */
+.scroll-slim-pine {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(217, 183, 121, 0.85) rgba(255, 255, 255, 0.07);
+}
+.scroll-slim-pine::-webkit-scrollbar { width: 8px; }
+.scroll-slim-pine::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.07); border-radius: 8px; }
+.scroll-slim-pine::-webkit-scrollbar-thumb { background: rgba(217, 183, 121, 0.75); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+.scroll-slim-pine::-webkit-scrollbar-thumb:hover { background: rgba(230, 199, 140, 0.95); background-clip: padding-box; }
 
 /* Textured pine surface — radial brass glows (login brand panel / owner sidebar) */
 .pine-texture {

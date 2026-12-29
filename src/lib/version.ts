@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.12.2";
+export const APP_VERSION = "2.12.3";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Live Wire";
+export const APP_RELEASE_CODENAME = "Full Frame";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,17 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.12.3",
+    date: "2026-12-29",
+    codename: "Full Frame",
+    highlights: [
+      "Add Business is a proper full-page workspace now — wider frame with side-by-side panels on desktop (Identity + Location & contact, Plan + Billing), so the whole form fits the screen instead of a narrow column",
+      "The business detail dialog fits the screen: title and the Overview/Subscription/Users/WhatsApp/Audit tabs stay pinned while only the tab content scrolls, on every screen size",
+      "Sidebar hardened across the whole app — it stays frozen while pages scroll, and its scrollbar is now clearly visible (wider, brass thumb, Firefox scrollbar-color fallback) so every menu item is reachable on short screens",
+      "Security sweep: no credentials left in code — the real-owner seed now requires VLX_OWNER_SEED_PASSWORD at run time (the script refuses to run without it), the console-test seeder generates a random throwaway password per run, and the demo gateway key uses an obvious rzp_test_seed_placeholder",
+    ],
+  },
   {
     version: "2.12.2",
     date: "2026-12-29",

@@ -12,6 +12,20 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.12.3] — 2026-12-29 · Full Frame
+
+### Layout — everything fits the screen
+- **Add Business as a proper full page.** The wizard widens to a full-page frame (`max-w-5xl`) and each step uses desktop side-by-side panels — Business details shows Identity and Location & contact as two columns, Admin account pairs the form with the generated-password explainer, Plan & billing shows plan cards next to the billing controls. Less scrolling, no wasted space, mobile keeps the single-column stack.
+- **Business detail dialog fits the viewport.** Title, entitlement warning and the Overview / Subscription / Users / WhatsApp / Audit-trail tab bar are pinned; only the active tab's content scrolls (`max-h-[92dvh]`, inner `overflow-y-auto`), so the Save buttons and every section are reachable without the whole dialog wandering off-screen.
+- **Frozen sidebar + visible scrollbar, whole app.** Both the platform console and the tenant app keep the pine sidebar frozen while content scrolls, and its nav scrollbar is now clearly visible — wider (8–9px), brass thumb with hover state, track tint, and a `scrollbar-color` fallback for Firefox — so all menu items are reachable on short screens, including the mobile drawer.
+
+### Security — no credentials left in code
+- `prisma/seed-real-account.ts` no longer contains the real owner password: it requires `VLX_OWNER_SEED_PASSWORD` from the environment and refuses to run without it (the created account's email is unchanged; existing accounts are never touched).
+- `prisma/seed-console-test.ts` no longer falls back to a fixed test password — it takes `VLX_TEST_PASSWORD` or generates a random throwaway per run and prints it once.
+- The demo Razorpay key id in `prisma/seed.ts` is now an unmistakable placeholder (`rzp_test_seed_placeholder`); `.env.example` documents the two seed variables by name only.
+
+---
+
 ## [2.12.2] — 2026-12-29 · Live Wire
 
 ### Platform — first auto-deploy through the reconnected Git pipeline
