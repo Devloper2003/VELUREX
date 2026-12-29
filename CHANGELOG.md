@@ -12,6 +12,14 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.12.2] — 2026-12-29 · Live Wire
+
+### Platform — first auto-deploy through the reconnected Git pipeline
+- Verification release: the version bump touches `src/lib/version.ts`, one of the configured build watch paths, so this push reliably triggers a Workers Build after the Git reconnect. The dashboard footer and `GET /api/health` report 2.12.2 — if you can see that version, the push → build → deploy loop is live and every future push ships itself.
+- No application changes in this release.
+
+---
+
 ## [2.12.1] — 2026-12-29 · Reconnect
 
 ### Fixed — Cloudflare auto-deploy never firing

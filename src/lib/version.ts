@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.12.1";
+export const APP_VERSION = "2.12.2";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Reconnect";
+export const APP_RELEASE_CODENAME = "Live Wire";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,14 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.12.2",
+    date: "2026-12-29",
+    codename: "Live Wire",
+    highlights: [
+      "First push through the reconnected Git pipeline — this src/ bump is deliberately inside the configured build watch paths so Workers Builds fires on it; the sidebar footer and /api/health now report 2.12.2, the visible proof that push → build → deploy works end-to-end",
+    ],
+  },
   {
     version: "2.12.1",
     date: "2026-12-29",
