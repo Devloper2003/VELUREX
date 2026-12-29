@@ -54,6 +54,10 @@ The first deploy creates a `*.workers.dev` URL. Add a custom domain in the Cloud
    2. If the repo is not listed in the GitHub picker, open **GitHub → Settings → Applications → Installed GitHub Apps → Cloudflare Workers & Pages → Configure → Repository access** and add `VELUREX`, then repeat step 1.
    3. Builds → **Retry build** once — the first successful Git build proves the pipeline; every later push to `main` deploys on its own.
    - A **yellow banner "update wrangler.jsonc to keep settings in sync"** means the repo config's `name` differs from the dashboard project name. Keep `"name": "velurex"` in [`wrangler.jsonc`](./wrangler.jsonc) exactly equal to the Cloudflare project — a mismatch makes `npx wrangler deploy` ship a *different* Worker while the dashboard project never updates.
+0b. **Failed build: "The build token selected for this build has been deleted or rolled"?** Workers Builds uses its own auto-generated API token (visible under *My Profile → API Tokens* as `Workers Builds - <worker>`). If it was deleted or rolled — often while cleaning up/rotating tokens — every build fails with this message until a new one is created:
+   1. Cloudflare dashboard → **Workers & Pages → velurex → Settings → Build → Build token** → **Update build token** (Cloudflare generates a fresh one automatically — no values to copy anywhere).
+   2. **Deployments (Builds) → failed build → Retry build**, or push any commit touching `src`/`prisma`/`public`.
+   - Tip: never delete `Workers Builds` tokens from the API Tokens page; roll them from the Worker's Build settings so a replacement is generated in the same step. While the token is broken, `npx wrangler deploy` (CLI) still works and can ship updates in the meantime.
 1. Cloudflare dashboard → **Workers & Pages → velurex → Settings → Build → Connect Git** (or *Create → Workers → Import a repository* if the Worker doesn't exist yet).
 2. Authorize GitHub, pick `Devloper2003/VELUREX`, branch **`main`**.
 3. Build settings (the dashboard shows `npm run build:cf` + `npx wrangler deploy` — keep those; they match `package.json` and `wrangler.jsonc`):
@@ -68,6 +72,7 @@ The first deploy creates a `*.workers.dev` URL. Add a custom domain in the Cloud
 | Symptom | Cause → fix |
 |---|---|
 | No build appears at all | Git integration disconnected (blue banner on Settings) or Worker only ever deployed via CLI — reconnect as in step 0 above. |
+| "The build token ... deleted or rolled" | Build token was deleted/rolled (e.g. during token rotation) — Settings → Build → Build token → **Update build token**, then Retry build (see step 0b above). |
 | Build runs but deploy fails | Missing `DATABASE_URL`/`AUTH_SECRET`/`APP_ENCRYPTION_KEY` in the build's environment — add them in Builds → Settings → Variables. |
 | Build fails at `prisma generate` | The `postinstall` needs network — make sure *Skip builds* is off and the install step completes (Workers Builds installs dependencies before the build command). |
 | Push to a different branch | Only the watched branch auto-deploys — set Branch control to `main` (and enable Preview builds for others if wanted). |
