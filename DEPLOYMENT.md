@@ -43,16 +43,21 @@ bun run deploy:cf                   # builds for Workers + deploys
 | Realtime gateway (`mini-services/realtime-service`, socket.io) | ❌ long-lived sockets don't fit Workers | Deploy the mini-service on any Node host (Docker, Railway, Fly) — the app falls back to in-process events without it. |
 | Worker bundle size | Prisma's query compiler adds a few MB | Free plan caps at 3 MB gzip — use the **paid Workers plan** if the deploy is rejected for size. |
 
-The first deploy creates a `*.workers.dev` URL. Add a custom domain in the Cloudflare dashboard (Workers → velurex-hms → Domains & Routes).
+The first deploy creates a `*.workers.dev` URL. Add a custom domain in the Cloudflare dashboard (Workers & Pages → velurex → Domains & Routes).
 
 ### 1a. Auto-deploy from GitHub (Workers Builds)
 
 `bun run deploy:cf` deploys **from your machine only** — pushing to GitHub does nothing until the Worker is connected to the repo. To make every `git push` deploy automatically:
 
-1. Cloudflare dashboard → **Compute (Workers) → velurex-hms → Settings → Build → Connect Git** (or *Create → Workers → Import a repository* if the Worker doesn't exist yet).
+0. **Blue banner "This project is disconnected from its Git account / deploy may fail"?** The GitHub authorization was lost (app re-auth, expired grant, or the repo lost app access) — pushes are silently ignored until the Git integration is reconnected. Fix in order:
+   1. Cloudflare dashboard → **Workers & Pages → velurex → Settings → Build** → **Manage** (or *Reconnect*) next to the Git repository → **re-authorize GitHub** → pick `Devloper2003/VELUREX`, branch **`main`** → Save.
+   2. If the repo is not listed in the GitHub picker, open **GitHub → Settings → Applications → Installed GitHub Apps → Cloudflare Workers & Pages → Configure → Repository access** and add `VELUREX`, then repeat step 1.
+   3. Builds → **Retry build** once — the first successful Git build proves the pipeline; every later push to `main` deploys on its own.
+   - A **yellow banner "update wrangler.jsonc to keep settings in sync"** means the repo config's `name` differs from the dashboard project name. Keep `"name": "velurex"` in [`wrangler.jsonc`](./wrangler.jsonc) exactly equal to the Cloudflare project — a mismatch makes `npx wrangler deploy` ship a *different* Worker while the dashboard project never updates.
+1. Cloudflare dashboard → **Workers & Pages → velurex → Settings → Build → Connect Git** (or *Create → Workers → Import a repository* if the Worker doesn't exist yet).
 2. Authorize GitHub, pick `Devloper2003/VELUREX`, branch **`main`**.
-3. Build settings (now also declared in `wrangler.jsonc`):
-   - **Build command:** `bun install && bun run build:cf`
+3. Build settings (the dashboard shows `npm run build:cf` + `npx wrangler deploy` — keep those; they match `package.json` and `wrangler.jsonc`):
+   - **Build command:** `npm run build:cf`
    - **Deploy command:** `npx wrangler deploy`
    - Watch paths: `src`, `prisma`, `public` (builds skip when other files change).
 4. Add the same variables as Production environment variables (or keep `wrangler secret put` values — they persist): `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, `APP_ENCRYPTION_KEY`.
@@ -62,9 +67,9 @@ The first deploy creates a `*.workers.dev` URL. Add a custom domain in the Cloud
 
 | Symptom | Cause → fix |
 |---|---|
-| No build appears at all | Worker was deployed only via CLI (`wrangler deploy`) — connect Git as above. CLI deploys and Git deploys are separate pipelines. |
+| No build appears at all | Git integration disconnected (blue banner on Settings) or Worker only ever deployed via CLI — reconnect as in step 0 above. |
 | Build runs but deploy fails | Missing `DATABASE_URL`/`AUTH_SECRET`/`APP_ENCRYPTION_KEY` in the build's environment — add them in Builds → Settings → Variables. |
-| Build fails at `prisma generate` | The `postinstall` needs network — make sure *Skip builds* is off and the build command includes `bun install`. |
+| Build fails at `prisma generate` | The `postinstall` needs network — make sure *Skip builds* is off and the install step completes (Workers Builds installs dependencies before the build command). |
 | Push to a different branch | Only the watched branch auto-deploys — set Branch control to `main` (and enable Preview builds for others if wanted). |
 | "You have triggered too many builds" | Free plan build-minute limit — wait or upgrade. |
 | Old version still live | The deploy succeeded but served from cache — hard-refresh; check the deployment timestamp in Builds history. |

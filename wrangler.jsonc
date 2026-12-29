@@ -9,12 +9,15 @@
 //   5. bun run deploy:cf                      (build + deploy)
 //
 // Secrets are NOT stored here — use `wrangler secret put`, or set them in the
-// Cloudflare dashboard (Workers → velurex-hms → Settings → Variables).
+// Cloudflare dashboard (Workers & Pages → velurex → Settings → Variables).
+// NOTE: `name` below MUST exactly match the Cloudflare dashboard project name
+// (Workers & Pages → velurex) — a mismatch makes Workers Builds deploy a
+// different Worker and the dashboard keeps warning "update wrangler.jsonc".
 // Local preview: copy .dev.vars.example → .dev.vars, then `bun run preview:cf`.
 // ─────────────────────────────────────────────────────────────────────────────
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "velurex-hms",
+  "name": "velurex",
   "main": ".open-next/worker.js",
   "compatibility_date": "2025-03-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -26,7 +29,7 @@
     "enabled": true
   },
   // Workers Builds (GitHub auto-deploy): when the Worker is connected to a Git
-  // repo (Dashboard → velurex-hms → Settings → Build → Connect), every push to
+  // repo (Dashboard → Workers & Pages → velurex → Settings → Build → Connect), every push to
   // the watched branch runs this command and deploys automatically.
   "build": {
     "command": "bun install && bun run build:cf",

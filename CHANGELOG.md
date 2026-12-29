@@ -12,6 +12,15 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.12.1] — 2026-12-29 · Reconnect
+
+### Fixed — Cloudflare auto-deploy never firing
+- **Worker name mismatch.** The Cloudflare dashboard project is `velurex`, but the repo's `wrangler.jsonc` still declared `name: "velurex-hms"` — so even when a Workers Build ran, `npx wrangler deploy` shipped a *different* Worker and the dashboard kept showing the yellow "update wrangler.jsonc to keep settings in sync" banner. The config now matches the project exactly (`"name": "velurex"`), with a comment warning future edits never to let the two diverge.
+- **Disconnected Git integration runbook.** DEPLOYMENT.md §1a now leads with the blue "this project is disconnected from its Git account" banner — the actual reason pushes silently stopped deploying: reconnect via Settings → Build → Manage → re-authorize GitHub → `Devloper2003/VELUREX` + branch `main`; if the repo is missing from the picker, grant it under GitHub → Settings → Applications → Installed GitHub Apps → Cloudflare Workers & Pages → Repository access; then Retry build once. The symptom table's "no build appears at all" row now points at the disconnected banner first.
+- Version display and `GET /api/health` report 2.12.1. No application code changed — this release is deploy plumbing only.
+
+---
+
 ## [2.12.0] — 2026-10-11 · Social Command
 
 ### Fixed — the WhatsApp connection that never connected

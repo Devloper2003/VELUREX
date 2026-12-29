@@ -11,10 +11,10 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.12.0";
+export const APP_VERSION = "2.12.1";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Social Command";
-export const APP_RELEASE_DATE = "2026-10-11";
+export const APP_RELEASE_CODENAME = "Reconnect";
+export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
   version: string;
@@ -25,6 +25,15 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.12.1",
+    date: "2026-12-29",
+    codename: "Reconnect",
+    highlights: [
+      "Cloudflare deploy fix — wrangler.jsonc worker name synced to the dashboard project (velurex); the old mismatch (velurex-hms vs velurex) made every Workers-Builds deploy run against the wrong Worker and kept the settings page in a permanent 'update wrangler.jsonc' warning state",
+      "DEPLOYMENT.md gains a 'project disconnected from Git account' runbook: the exact reconnect path for the blue banner (Settings → Build → Manage → re-authorize GitHub → Devloper2003/VELUREX + main), the GitHub-side Cloudflare app repository-access check, and a retry-build verification step",
+    ],
+  },
   {
     version: "2.12.0",
     date: "2026-10-11",
