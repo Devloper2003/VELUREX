@@ -26,7 +26,13 @@
     "binding": "ASSETS"
   },
   "observability": {
-    "enabled": true
+    "enabled": true,
+    // Keep dashboard debugging fully on: traces power the Observability tab
+    // (request inspection) and Issues drive real-time alerts. Without these
+    // explicit flags, every `wrangler deploy` silently turned them off on the
+    // dashboard-configured Worker.
+    "traces": { "enabled": true },
+    "issues": { "enabled": true }
   },
   // Workers Builds (GitHub auto-deploy): when the Worker is connected to a Git
   // repo (Dashboard → Workers & Pages → velurex → Settings → Build → Connect), every push to
