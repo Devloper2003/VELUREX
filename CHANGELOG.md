@@ -12,6 +12,33 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.12.0] — 2026-10-11 · Social Command
+
+### Fixed — the WhatsApp connection that never connected
+- **Root cause.** Saving tenant credentials always wrote `status: "disconnected"` and **no route ever flipped it to `"connected"`** — worse, the Settings → WhatsApp API panel's *Test connection* button called `/api/whatsapp/config/test`, an endpoint that **does not exist** (404 on every click). Connections therefore never went live and sends silently fell back to the platform or mock mode.
+- **New verify endpoint.** `POST /api/whatsapp/config {action:"verify"}` performs a real Graph API round-trip (`GET /{phoneNumberId}?fields=id,display_phone_number,verified_name`), flips the connection to `connected`/`error` with a human-readable `lastError`, and is audit-logged (`WHATSAPP_VERIFY_OK/FAILED`). The panel now calls it (auto-saving dirty fields first) and surfaces Meta's exact failure in a toast.
+- **Actionable error translation.** `explainWaError()` maps Meta's raw codes into the exact next step — token expired (190), wrong Phone Number ID (100/404), recipient not in the test-number allow-list (131026), outside the 24h window (131047) — and every text send now returns/stores that error instead of a bare `failed`. Repeated send failures demote a `connected` tenant config to `error` so the panel shows the real reason.
+- **Guest replies finally land.** `POST /api/whatsapp/webhook` no longer stops at the handshake: inbound guest messages (text, button and interactive replies) are stored in a new `WhatsAppInbound` table, routed by phone-number-id, and delivery/failed receipts update message state. The WhatsApp view gains a **Guest replies** inbox with unread counter and one-click reply (`POST /api/whatsapp/inbound`).
+
+### Added — Meta (Facebook/Instagram) complete integration, both dashboards
+- **Per-tenant connection** (Dashboard → Meta & Social → Connect): App ID, Page ID, Instagram business ID, Ad Account ID and Page/System-user token — encrypted at rest (AES-256-GCM) with live Graph-API verification and a tenant-scoped webhook (`/api/meta/webhook`, `hub.verify_token` + optional `X-Hub-Signature-256` HMAC check).
+- **Lead ads pipeline.** `leadgen` webhook events and a Page backfill sync (`POST /api/meta/leads {action:"sync"}`) land in `MetaLead` with form, contact fields and raw payload; the Leads tab is a small CRM (new → contacted → converted → lost) per tenant.
+- **DM inbox.** Facebook/Instagram messages arrive via the same webhook into `SocialMessage` and are answered through the Page send API (`POST /api/meta/messages`).
+- **Ad campaign management.** `POST /api/meta/campaigns {action:"sync"}` mirrors campaigns + live insights (spend, impressions, clicks, leads, reach, budgets) from the Marketing API into `MetaAdCampaign`; `action:"set_status"` starts/pauses campaigns in Ads Manager. The Campaigns tab shows summary tiles and per-campaign rows with one-click Start/Pause.
+- **Software-owner console additions** (new "Growth & Messaging" group):
+  - **WhatsApp Broadcast** — compose once, deliver from the platform WhatsApp number to every hotel owner/business contact (or custom numbers), with full delivery history (`PlatformWhatsAppMessage`) and per-recipient provider errors.
+  - **Meta Ads & Leads** — platform-level Meta config (encrypted token + app secret), live campaign management on the platform ad account and a cross-tenant lead overview (counts + latest responses by business, without exposing any other tenant data).
+
+### Added — opening animation & all-device polish
+- **Brand intro splash.** A once-per-session opening animation: the VELUREX lotus petals draw in with a stagger, letters rise, a brass underline sweeps and the veil lifts (`BrandIntro`, framer-motion, honours `prefers-reduced-motion`); the login brand mark petals bloom on arrival.
+- **Responsive hardening.** Global mobile polish in `globals.css`: no horizontal overflow, wrapping table cells, scrollable panel headers, touch-action tuning, graceful reduced-motion, `MetaView`/owner tabs switch to scrollable chips on small screens.
+
+### Platform
+- **Cloudflare auto-deploy.** `wrangler.jsonc` now declares `build.command` + `watch_dirs` for Workers Builds; DEPLOYMENT.md gains a full *Auto-deploy from GitHub* runbook (connect Git, build/deploy commands, env vars) with a symptom→fix table for pushes that don't deploy.
+- **Schema.** Additive migration `v2.12.0_meta_whatsapp.sql` (WhatsAppInbound, PlatformWhatsAppMessage, MetaIntegration, MetaLead, SocialMessage, MetaAdCampaign) — zero existing columns touched; health now reports v2.12.0.
+
+---
+
 ## [2.10.1] — 2026-10-10 · Fast Pass
 
 ### Fixed — Razorpay's "Contact details" wall (and the untouchable keyboard)

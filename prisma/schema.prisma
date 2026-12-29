@@ -12,108 +12,113 @@ datasource db {
 // ─── Core ────────────────────────────────────────────────────────────────────
 
 model Property {
-  id                  String   @id @default(cuid())
+  id                  String    @id @default(cuid())
   name                String
-  address             String   @default("")
-  city                String   @default("")
-  gstin               String   @default("")
-  phone               String   @default("")
-  email               String   @default("")
-  propertyType        String   @default("Hotel")          // Hotel / Resort / Serviced Apartments…
-  businessCategory    String   @default("Luxury Hotel")   // positioning / star category
-  photoUrl            String   @default("")               // property hero photo (/uploads/…)
-  googleProfile       String   @default("")               // JSON {connected,accountEmail,profileName,lastSyncedAt}
-  currency            String   @default("INR")
-  timezone            String   @default("Asia/Kolkata")
-  businessDate        DateTime @default(now()) // current open business date (rolled by night audit)
-  noShowPercent       Float    @default(100)   // % of first night charged on no-show
-  auditCutoffHour     Int      @default(14)    // no-show detection cutoff hour
-  pricingEnabled      Boolean  @default(true)
-  occupancyThreshold  Float    @default(80)    // % occupancy that triggers dynamic pricing
-  rateIncreasePercent Float    @default(10)    // suggested increase when threshold crossed
-  createdAt           DateTime @default(now())
+  address             String    @default("")
+  city                String    @default("")
+  gstin               String    @default("")
+  phone               String    @default("")
+  email               String    @default("")
+  propertyType        String    @default("Hotel") // Hotel / Resort / Serviced Apartments…
+  businessCategory    String    @default("Luxury Hotel") // positioning / star category
+  photoUrl            String    @default("") // property hero photo (/uploads/…)
+  googleProfile       String    @default("") // JSON {connected,accountEmail,profileName,lastSyncedAt}
+  currency            String    @default("INR")
+  timezone            String    @default("Asia/Kolkata")
+  businessDate        DateTime  @default(now()) // current open business date (rolled by night audit)
+  noShowPercent       Float     @default(100) // % of first night charged on no-show
+  auditCutoffHour     Int       @default(14) // no-show detection cutoff hour
+  pricingEnabled      Boolean   @default(true)
+  occupancyThreshold  Float     @default(80) // % occupancy that triggers dynamic pricing
+  rateIncreasePercent Float     @default(10) // suggested increase when threshold crossed
+  createdAt           DateTime  @default(now())
   // ── SaaS platform layer (additive, nullable — set by the software-owner dashboard)
-  state              String    @default("")
-  currentPlanId      String? // denormalised mirror of subscription.planId for fast lists
-  subscriptionStatus String    @default("trial") // trial | active | overdue | suspended | cancelled
-  trialEndsAt        DateTime?
-  healthScore        Int       @default(80) // 0-100, recomputed by daily jobs
-  notes              String    @default("") // owner-facing private notes
-  deletedAt          DateTime? // soft delete — data retained ≥60 days
-  isDemo             Boolean   @default(false) // flagged seed/demo tenant — hidden from the real owner's console
+  state               String    @default("")
+  currentPlanId       String? // denormalised mirror of subscription.planId for fast lists
+  subscriptionStatus  String    @default("trial") // trial | active | overdue | suspended | cancelled
+  trialEndsAt         DateTime?
+  healthScore         Int       @default(80) // 0-100, recomputed by daily jobs
+  notes               String    @default("") // owner-facing private notes
+  deletedAt           DateTime? // soft delete — data retained ≥60 days
+  isDemo              Boolean   @default(false) // flagged seed/demo tenant — hidden from the real owner's console
   // ── Booking engine storefront policy (guest-facing) ──
-  checkInTime        String    @default("14:00") // HH:mm displayed on the public booking page
-  checkOutTime       String    @default("11:00")
-  cancellationPolicy String    @default("Free cancellation up to 24 hours before check-in. No-show charged first night.")
-  minNights          Int       @default(1) // minimum stay enforced by the booking engine
+  checkInTime         String    @default("14:00") // HH:mm displayed on the public booking page
+  checkOutTime        String    @default("11:00")
+  cancellationPolicy  String    @default("Free cancellation up to 24 hours before check-in. No-show charged first night.")
+  minNights           Int       @default(1) // minimum stay enforced by the booking engine
 
-  staff         Staff[]
-  roomTypes     RoomType[]
-  rooms         Room[]
-  guests        Guest[]
-  ratePlans     RatePlan[]
-  reservations  Reservation[]
-  folioItems    FolioItem[]
-  payments      Payment[]
-  tasks         HousekeepingTask[]
-  tickets       MaintenanceTicket[]
-  menuItems     MenuItem[]
-  posOrders     PosOrder[]
-  nightAudits   NightAuditLog[]
-  activityLogs  ActivityLog[]
-  promoCodes    PromoCode[]
-  whatsappMsgs  WhatsAppMessage[]
-  channels      ChannelConnection[]
-  inventory     RoomInventory[]
-  channelJobs   ChannelSyncJob[]
-  channelLogs   ChannelSyncLog[]
-  holds         BookingHold[]
-  attendances   StaffAttendance[]
-  payrolls      PayrollRecord[]
-  campaigns     MarketingCampaign[]
-  upsells       BookingUpsell[]
-  uploads       AssetUpload[]
+  staff        Staff[]
+  roomTypes    RoomType[]
+  rooms        Room[]
+  guests       Guest[]
+  ratePlans    RatePlan[]
+  reservations Reservation[]
+  folioItems   FolioItem[]
+  payments     Payment[]
+  tasks        HousekeepingTask[]
+  tickets      MaintenanceTicket[]
+  menuItems    MenuItem[]
+  posOrders    PosOrder[]
+  nightAudits  NightAuditLog[]
+  activityLogs ActivityLog[]
+  promoCodes   PromoCode[]
+  whatsappMsgs WhatsAppMessage[]
+  channels     ChannelConnection[]
+  inventory    RoomInventory[]
+  channelJobs  ChannelSyncJob[]
+  channelLogs  ChannelSyncLog[]
+  holds        BookingHold[]
+  attendances  StaffAttendance[]
+  payrolls     PayrollRecord[]
+  campaigns    MarketingCampaign[]
+  upsells      BookingUpsell[]
+  uploads      AssetUpload[]
 
   // ── SaaS platform relations (new, additive)
-  subscription       Subscription?
-  addons             SubscriptionAddon[]
-  overrides          FeatureOverride[]
-  invoices           Invoice[]
-  platformPayments   PlatformPayment[]
-  couponRedemptions  CouponRedemption[]
-  supportTickets     SupportTicket[]
-  announcementReads  AnnouncementRead[]
-  checklist          OnboardingChecklist?
-  usageMetrics       UsageMetric[]
-  whatsappConfig     WhatsAppConfig?
-  paymentGateways    PaymentGateway[]
+  subscription      Subscription?
+  addons            SubscriptionAddon[]
+  overrides         FeatureOverride[]
+  invoices          Invoice[]
+  platformPayments  PlatformPayment[]
+  couponRedemptions CouponRedemption[]
+  supportTickets    SupportTicket[]
+  announcementReads AnnouncementRead[]
+  checklist         OnboardingChecklist?
+  usageMetrics      UsageMetric[]
+  whatsappConfig    WhatsAppConfig?
+  paymentGateways   PaymentGateway[]
+  whatsappInbound   WhatsAppInbound[]
+  meta              MetaIntegration?
+  metaLeads         MetaLead[]
+  socialMessages    SocialMessage[]
+  metaAdCampaigns   MetaAdCampaign[]
 }
 
 model Staff {
-  id           String   @id @default(cuid())
-  propertyId   String
-  name         String
-  email        String   @unique
-  phone        String   @default("")
-  passwordHash String
-  role         String // hotel_admin | front_desk | housekeeping | restaurant_staff
-  active       Boolean  @default(true)
-  googleEmail  String? // linked Google Workspace account (Google sign-in / SSO)
-  lastLoginAt  DateTime? // platform-wide "last login" for the owner Users tab
-  mustChangePassword Boolean @default(false) // true = temp password issued; force reset on next login
+  id                 String    @id @default(cuid())
+  propertyId         String
+  name               String
+  email              String    @unique
+  phone              String    @default("")
+  passwordHash       String
+  role               String // hotel_admin | front_desk | housekeeping | restaurant_staff
+  active             Boolean   @default(true)
+  googleEmail        String? // linked Google Workspace account (Google sign-in / SSO)
+  lastLoginAt        DateTime? // platform-wide "last login" for the owner Users tab
+  mustChangePassword Boolean   @default(false) // true = temp password issued; force reset on next login
   // ── Two-factor authentication (TOTP) ──
-  totpSecret        String? // AES-256-GCM encrypted seed (v1:iv:tag:cipher) — never stored plaintext
-  totpEnabled       Boolean @default(false)
-  totpRecoveryCodes String? // JSON array of scrypt-hashed single-use recovery codes
+  totpSecret         String? // AES-256-GCM encrypted seed (v1:iv:tag:cipher) — never stored plaintext
+  totpEnabled        Boolean   @default(false)
+  totpRecoveryCodes  String? // JSON array of scrypt-hashed single-use recovery codes
   // ── Staff management (HR) ──
-  designation String    @default("") // Front Desk Executive, Chef, Housekeeper…
-  department  String    @default("") // front_office | housekeeping | fnb | maintenance | accounts | other
-  salary      Float     @default(0) // monthly base salary (INR)
-  joinDate    DateTime? // date of joining
-  createdAt    DateTime @default(now())
+  designation        String    @default("") // Front Desk Executive, Chef, Housekeeper…
+  department         String    @default("") // front_office | housekeeping | fnb | maintenance | accounts | other
+  salary             Float     @default(0) // monthly base salary (INR)
+  joinDate           DateTime? // date of joining
+  createdAt          DateTime  @default(now())
 
-  property    Property            @relation(fields: [propertyId], references: [id])
-  tasks       HousekeepingTask[]  @relation("AssignedTasks")
+  property    Property           @relation(fields: [propertyId], references: [id])
+  tasks       HousekeepingTask[] @relation("AssignedTasks")
   attendances StaffAttendance[]
   payrolls    PayrollRecord[]
 }
@@ -121,37 +126,37 @@ model Staff {
 // ─── PMS ─────────────────────────────────────────────────────────────────────
 
 model RoomType {
-  id           String  @id @default(cuid())
+  id           String @id @default(cuid())
   propertyId   String
   name         String
   code         String
-  description  String  @default("")
+  description  String @default("")
   baseRate     Float
-  maxOccupancy Int     @default(2)
-  sizeSqft     Int     @default(250)
-  bedType      String  @default("King")
-  amenities    String  @default("[]") // JSON string array
-  photos       String  @default("[]") // JSON string array of image URLs (booking engine gallery)
+  maxOccupancy Int    @default(2)
+  sizeSqft     Int    @default(250)
+  bedType      String @default("King")
+  amenities    String @default("[]") // JSON string array
+  photos       String @default("[]") // JSON string array of image URLs (booking engine gallery)
 
-  property    Property    @relation(fields: [propertyId], references: [id])
-  rooms       Room[]
-  ratePlans   RatePlan[]
-  reservations Reservation[]
+  property        Property             @relation(fields: [propertyId], references: [id])
+  rooms           Room[]
+  ratePlans       RatePlan[]
+  reservations    Reservation[]
   channelMappings ChannelRoomMapping[]
-  inventory   RoomInventory[]
-  holds       BookingHold[]
+  inventory       RoomInventory[]
+  holds           BookingHold[]
 
   @@unique([propertyId, code])
 }
 
 model Room {
-  id         String  @id @default(cuid())
+  id         String @id @default(cuid())
   propertyId String
   roomTypeId String
   number     String
   floor      Int
-  status     String  @default("vacant") // vacant | occupied | dirty | clean | out_of_order
-  note       String  @default("")
+  status     String @default("vacant") // vacant | occupied | dirty | clean | out_of_order
+  note       String @default("")
 
   property     Property            @relation(fields: [propertyId], references: [id])
   roomType     RoomType            @relation(fields: [roomTypeId], references: [id])
@@ -177,7 +182,7 @@ model Guest {
   notes       String   @default("")
   createdAt   DateTime @default(now())
 
-  property     Property       @relation(fields: [propertyId], references: [id])
+  property     Property      @relation(fields: [propertyId], references: [id])
   reservations Reservation[]
   folioItems   FolioItem[]
 }
@@ -235,11 +240,11 @@ model Reservation {
   checkedOutAt       DateTime?
   createdAt          DateTime  @default(now())
 
-  property   Property    @relation(fields: [propertyId], references: [id])
-  guest      Guest       @relation(fields: [guestId], references: [id])
-  room       Room?       @relation(fields: [roomId], references: [id])
-  roomType   RoomType?   @relation(fields: [roomTypeId], references: [id])
-  ratePlan   RatePlan?   @relation(fields: [ratePlanId], references: [id])
+  property   Property          @relation(fields: [propertyId], references: [id])
+  guest      Guest             @relation(fields: [guestId], references: [id])
+  room       Room?             @relation(fields: [roomId], references: [id])
+  roomType   RoomType?         @relation(fields: [roomTypeId], references: [id])
+  ratePlan   RatePlan?         @relation(fields: [ratePlanId], references: [id])
   folioItems FolioItem[]
   payments   Payment[]
   posOrders  PosOrder[]
@@ -265,53 +270,53 @@ model FolioItem {
   clientRef     String   @default("") // idempotency key for offline sync
   createdAt     DateTime @default(now())
 
-  property     Property    @relation(fields: [propertyId], references: [id])
-  reservation  Reservation @relation(fields: [reservationId], references: [id])
-  guest        Guest?      @relation(fields: [guestId], references: [id])
-  posOrders    PosOrder[]
+  property    Property    @relation(fields: [propertyId], references: [id])
+  reservation Reservation @relation(fields: [reservationId], references: [id])
+  guest       Guest?      @relation(fields: [guestId], references: [id])
+  posOrders   PosOrder[]
 }
 
 model Payment {
-  id            String    @id @default(cuid())
+  id            String   @id @default(cuid())
   propertyId    String
   reservationId String?
   posOrderId    String?
   amount        Float
   method        String // cash | upi | card | netbanking | razorpay | <gateway provider>
-  status        String    @default("success") // pending | success | failed | refund
-  reference     String    @default("") // gateway order/link id for online payments
-  gatewayId     String    @default("") // PaymentGateway row that processed an online payment
-  gatewayRef    String    @default("") // provider-side payment id (e.g. Razorpay pay_XXX)
-  receivedBy    String    @default("")
-  clientRef     String    @default("") // idempotency key for offline sync
-  createdAt     DateTime  @default(now())
+  status        String   @default("success") // pending | success | failed | refund
+  reference     String   @default("") // gateway order/link id for online payments
+  gatewayId     String   @default("") // PaymentGateway row that processed an online payment
+  gatewayRef    String   @default("") // provider-side payment id (e.g. Razorpay pay_XXX)
+  receivedBy    String   @default("")
+  clientRef     String   @default("") // idempotency key for offline sync
+  createdAt     DateTime @default(now())
 
-  property     Property    @relation(fields: [propertyId], references: [id])
-  reservation  Reservation? @relation(fields: [reservationId], references: [id])
-  posOrder     PosOrder?   @relation(fields: [posOrderId], references: [id])
+  property    Property     @relation(fields: [propertyId], references: [id])
+  reservation Reservation? @relation(fields: [reservationId], references: [id])
+  posOrder    PosOrder?    @relation(fields: [posOrderId], references: [id])
 }
 
 // ─── Housekeeping ────────────────────────────────────────────────────────────
 
 model HousekeepingTask {
-  id             String    @id @default(cuid())
-  propertyId     String
-  roomId         String
-  assignedTo     String?
-  taskType       String    @default("cleaning") // cleaning | linen_change | bathroom | inspection | turndown
-  priority       String    @default("normal") // low | normal | high
-  status         String    @default("pending") // pending | in_progress | completed | blocked
-  dueAt          DateTime?
-  notes          String    @default("")
-  photoUrl       String    @default("")
-  completedAt    DateTime?
-  clientRef      String    @default("") // idempotency key for offline sync
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  id          String    @id @default(cuid())
+  propertyId  String
+  roomId      String
+  assignedTo  String?
+  taskType    String    @default("cleaning") // cleaning | linen_change | bathroom | inspection | turndown
+  priority    String    @default("normal") // low | normal | high
+  status      String    @default("pending") // pending | in_progress | completed | blocked
+  dueAt       DateTime?
+  notes       String    @default("")
+  photoUrl    String    @default("")
+  completedAt DateTime?
+  clientRef   String    @default("") // idempotency key for offline sync
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
-  property   Property @relation(fields: [propertyId], references: [id])
-  room       Room     @relation(fields: [roomId], references: [id])
-  assignedToStaff Staff? @relation("AssignedTasks", fields: [assignedTo], references: [id])
+  property        Property @relation(fields: [propertyId], references: [id])
+  room            Room     @relation(fields: [roomId], references: [id])
+  assignedToStaff Staff?   @relation("AssignedTasks", fields: [assignedTo], references: [id])
 }
 
 model MaintenanceTicket {
@@ -346,38 +351,38 @@ model MenuItem {
   sortOrder   Int     @default(0)
   imageUrl    String  @default("") // food photo (/api/uploads/{id} or external URL)
 
-  property Property      @relation(fields: [propertyId], references: [id])
+  property Property       @relation(fields: [propertyId], references: [id])
   items    PosOrderItem[]
 }
 
 model PosOrder {
-  id            String    @id @default(cuid())
-  propertyId    String
-  orderNumber   String    @unique
-  orderType     String    @default("dine_in") // dine_in | room_service | takeaway
-  tableNumber   String    @default("")
-  roomNumber    String    @default("")
-  reservationId String?
-  guestName     String    @default("")
-  status        String    @default("pending") // pending | preparing | served | completed | cancelled
-  subtotal      Float     @default(0) // gross before discount — GST base derives from this minus discount
-  discountMode  String    @default("none") // none | percent | flat
-  discountValue Float     @default(0)
+  id             String   @id @default(cuid())
+  propertyId     String
+  orderNumber    String   @unique
+  orderType      String   @default("dine_in") // dine_in | room_service | takeaway
+  tableNumber    String   @default("")
+  roomNumber     String   @default("")
+  reservationId  String?
+  guestName      String   @default("")
+  status         String   @default("pending") // pending | preparing | served | completed | cancelled
+  subtotal       Float    @default(0) // gross before discount — GST base derives from this minus discount
+  discountMode   String   @default("none") // none | percent | flat
+  discountValue  Float    @default(0)
   discountAmount Float    @default(0)
-  taxAmount     Float     @default(0) // total GST (CGST 2.5% + SGST 2.5%) on the discounted taxable value
-  totalAmount   Float     @default(0)
-  paymentStatus String    @default("unpaid") // unpaid | paid | posted_to_folio
-  paymentMethod String    @default("")
-  folioItemId   String?
-  servedBy      String    @default("")
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  taxAmount      Float    @default(0) // total GST (CGST 2.5% + SGST 2.5%) on the discounted taxable value
+  totalAmount    Float    @default(0)
+  paymentStatus  String   @default("unpaid") // unpaid | paid | posted_to_folio
+  paymentMethod  String   @default("")
+  folioItemId    String?
+  servedBy       String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  property     Property      @relation(fields: [propertyId], references: [id])
-  reservation  Reservation?  @relation(fields: [reservationId], references: [id])
-  items        PosOrderItem[]
-  payments     Payment[]
-  folioItem    FolioItem?    @relation(fields: [folioItemId], references: [id])
+  property    Property       @relation(fields: [propertyId], references: [id])
+  reservation Reservation?   @relation(fields: [reservationId], references: [id])
+  items       PosOrderItem[]
+  payments    Payment[]
+  folioItem   FolioItem?     @relation(fields: [folioItemId], references: [id])
 }
 
 model PosOrderItem {
@@ -422,30 +427,30 @@ model NightAuditLog {
 }
 
 model ActivityLog {
-  id        String   @id @default(cuid())
+  id         String   @id @default(cuid())
   propertyId String
-  staffId   String   @default("")
-  staffName String   @default("")
-  action    String
-  entity    String   @default("")
-  entityId  String   @default("")
-  details   String   @default("")
-  createdAt DateTime @default(now())
+  staffId    String   @default("")
+  staffName  String   @default("")
+  action     String
+  entity     String   @default("")
+  entityId   String   @default("")
+  details    String   @default("")
+  createdAt  DateTime @default(now())
 
   property Property @relation(fields: [propertyId], references: [id])
 }
 
 model WhatsAppMessage {
-  id           String    @id @default(cuid())
-  propertyId   String
-  toPhone      String
-  templateName String // booking_confirmation | pre_arrival | post_stay | custom
-  body         String
-  status       String    @default("queued") // queued | sent | failed | mock
+  id            String    @id @default(cuid())
+  propertyId    String
+  toPhone       String
+  templateName  String // booking_confirmation | pre_arrival | post_stay | custom
+  body          String
+  status        String    @default("queued") // queued | sent | failed | mock
   reservationId String?
-  providerId   String    @default("")
-  createdAt    DateTime  @default(now())
-  sentAt       DateTime?
+  providerId    String    @default("")
+  createdAt     DateTime  @default(now())
+  sentAt        DateTime?
 
   property    Property     @relation(fields: [propertyId], references: [id])
   reservation Reservation? @relation(fields: [reservationId], references: [id])
@@ -470,21 +475,21 @@ model PromoCode {
 // ─── Channel Manager & Unified Inventory ─────────────────────────────────────
 
 model ChannelConnection {
-  id            String    @id @default(cuid())
-  propertyId    String
-  channel       String // booking_com | expedia | mmt | goibibo | yatra | own_website
-  status        String    @default("disconnected") // connected | disconnected | error
-  credentials   String    @default("") // AES-256-GCM encrypted JSON (apiKey, hotelId, clientId, …)
+  id           String    @id @default(cuid())
+  propertyId   String
+  channel      String // booking_com | expedia | mmt | goibibo | yatra | own_website
+  status       String    @default("disconnected") // connected | disconnected | error
+  credentials  String    @default("") // AES-256-GCM encrypted JSON (apiKey, hotelId, clientId, …)
   // Link method the tenant chose: api_keys (XML/direct) | oauth2 (scoped token handshake) | ical (calendar URLs)
-  linkMethod    String    @default("api_keys")
+  linkMethod   String    @default("api_keys")
   // Secret token that authenticates the tenant's outbound link URLs:
   //   iCal export  /api/channels/ical/{linkToken}   (OTA extranets pull this)
   //   webhook      /api/channels/webhook/{linkToken} (OTAs push booking events)
-  linkToken     String?   @unique
-  isActive      Boolean   @default(true) // pause without disconnecting
-  lastSyncedAt  DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  linkToken    String?   @unique
+  isActive     Boolean   @default(true) // pause without disconnecting
+  lastSyncedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   property Property             @relation(fields: [propertyId], references: [id])
   mappings ChannelRoomMapping[]
@@ -515,8 +520,8 @@ model RoomInventory {
   isOpen         Boolean @default(true)
   rate           Float? // channel rate for that room type/date (null = plan-derived)
 
-  roomType RoomType          @relation(fields: [roomTypeId], references: [id])
-  property Property          @relation(fields: [propertyId], references: [id])
+  roomType RoomType         @relation(fields: [roomTypeId], references: [id])
+  property Property         @relation(fields: [propertyId], references: [id])
   logs     ChannelSyncLog[]
   jobs     ChannelSyncJob[]
 
@@ -525,21 +530,21 @@ model RoomInventory {
 }
 
 model ChannelSyncJob {
-  id              String    @id @default(cuid())
-  propertyId      String
+  id                  String    @id @default(cuid())
+  propertyId          String
   channelConnectionId String? // null = not yet resolved; always resolved per-channel at enqueue
-  roomInventoryId String
-  action          String // open | close | rate_update | full_sync
-  payload         String    @default("{}") // JSON snapshot pushed to adapters
-  status          String    @default("pending") // pending | processing | done | failed
-  attempts        Int       @default(0)
-  lastError       String    @default("")
-  createdAt       DateTime  @default(now())
-  processedAt     DateTime?
+  roomInventoryId     String
+  action              String // open | close | rate_update | full_sync
+  payload             String    @default("{}") // JSON snapshot pushed to adapters
+  status              String    @default("pending") // pending | processing | done | failed
+  attempts            Int       @default(0)
+  lastError           String    @default("")
+  createdAt           DateTime  @default(now())
+  processedAt         DateTime?
 
-  property   Property          @relation(fields: [propertyId], references: [id])
+  property   Property           @relation(fields: [propertyId], references: [id])
   connection ChannelConnection? @relation(fields: [channelConnectionId], references: [id])
-  inventory  RoomInventory     @relation(fields: [roomInventoryId], references: [id], onDelete: Cascade)
+  inventory  RoomInventory      @relation(fields: [roomInventoryId], references: [id], onDelete: Cascade)
 
   @@index([status, createdAt])
 }
@@ -567,18 +572,18 @@ model ChannelSyncLog {
 // ─── SaaS Platform — plans, subscriptions, billing, support ───────────────
 
 model Plan {
-  id             String   @id @default(cuid())
-  code           String   @unique // starter | basic | pro | enterprise
-  name           String
-  description    String   @default("")
-  tagline        String   @default("") // short marketing line under the price
-  badge          String   @default("") // e.g. "Most Popular" | "Best Value" | "" = none
-  monthlyPrice   Float    @default(0) // INR / month (list price)
-  features       String   @default("{}") // JSON — limits + feature flags, single source of truth (never hard-coded)
-  sortOrder      Int      @default(0)
-  active         Boolean  @default(true)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id           String   @id @default(cuid())
+  code         String   @unique // starter | basic | pro | enterprise
+  name         String
+  description  String   @default("")
+  tagline      String   @default("") // short marketing line under the price
+  badge        String   @default("") // e.g. "Most Popular" | "Best Value" | "" = none
+  monthlyPrice Float    @default(0) // INR / month (list price)
+  features     String   @default("{}") // JSON — limits + feature flags, single source of truth (never hard-coded)
+  sortOrder    Int      @default(0)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   subscriptions Subscription[]
 }
@@ -621,21 +626,21 @@ model Subscription {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  property Property          @relation(fields: [propertyId], references: [id])
-  plan     Plan              @relation(fields: [planId], references: [id])
+  property Property  @relation(fields: [propertyId], references: [id])
+  plan     Plan      @relation(fields: [planId], references: [id])
   invoices Invoice[]
 }
 
 model SubscriptionAddon {
-  id         String    @id @default(cuid())
+  id         String   @id @default(cuid())
   propertyId String
   addonKey   String // references AddonCatalog.key (legacy keys kept for compatibility)
   label      String
-  qty        Int       @default(1)
-  price      Float     @default(0) // monthly-equivalent (or one-off when oneOff)
-  oneOff     Boolean   @default(false)
-  active     Boolean   @default(true)
-  createdAt  DateTime  @default(now())
+  qty        Int      @default(1)
+  price      Float    @default(0) // monthly-equivalent (or one-off when oneOff)
+  oneOff     Boolean  @default(false)
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
 
   property Property @relation(fields: [propertyId], references: [id])
 }
@@ -680,13 +685,13 @@ model Invoice {
 }
 
 model InvoiceItem {
-  id          String  @id @default(cuid())
+  id          String @id @default(cuid())
   invoiceId   String
   description String
-  qty         Float   @default(1)
-  unitPrice   Float   @default(0)
-  taxRate     Float   @default(18) // GST %
-  amount      Float   @default(0)
+  qty         Float  @default(1)
+  unitPrice   Float  @default(0)
+  taxRate     Float  @default(18) // GST %
+  amount      Float  @default(0)
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 }
@@ -829,16 +834,16 @@ model Lead {
 }
 
 model UsageMetric {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
   propertyId   String
   date         String // ISO date snapshot
-  roomsUsed    Int      @default(0)
-  staffUsed    Int      @default(0)
-  bookings     Int      @default(0)
-  whatsappMsgs Int      @default(0)
-  posOrders    Int      @default(0)
+  roomsUsed    Int       @default(0)
+  staffUsed    Int       @default(0)
+  bookings     Int       @default(0)
+  whatsappMsgs Int       @default(0)
+  posOrders    Int       @default(0)
   lastActiveAt DateTime?
-  createdAt    DateTime @default(now())
+  createdAt    DateTime  @default(now())
 
   property Property @relation(fields: [propertyId], references: [id])
 
@@ -846,20 +851,20 @@ model UsageMetric {
 }
 
 model PlatformUser {
-  id           String    @id @default(cuid())
-  name         String
-  email        String    @unique
-  passwordHash String
-  role         String    @default("software_owner")
-  active       Boolean   @default(true)
-  isDemo       Boolean   @default(false) // demo owner account — sees demo seed data in the console
-  lastLoginAt  DateTime?
-  mustChangePassword Boolean @default(false) // true = temp password issued; force reset on next login
+  id                 String    @id @default(cuid())
+  name               String
+  email              String    @unique
+  passwordHash       String
+  role               String    @default("software_owner")
+  active             Boolean   @default(true)
+  isDemo             Boolean   @default(false) // demo owner account — sees demo seed data in the console
+  lastLoginAt        DateTime?
+  mustChangePassword Boolean   @default(false) // true = temp password issued; force reset on next login
   // ── Two-factor authentication (TOTP) ──
-  totpSecret        String? // AES-256-GCM encrypted seed (v1:iv:tag:cipher) — never stored plaintext
-  totpEnabled       Boolean @default(false)
-  totpRecoveryCodes String? // JSON array of scrypt-hashed single-use recovery codes
-  createdAt    DateTime  @default(now())
+  totpSecret         String? // AES-256-GCM encrypted seed (v1:iv:tag:cipher) — never stored plaintext
+  totpEnabled        Boolean   @default(false)
+  totpRecoveryCodes  String? // JSON array of scrypt-hashed single-use recovery codes
+  createdAt          DateTime  @default(now())
 }
 
 model PlatformAuditLog {
@@ -903,6 +908,124 @@ model WhatsAppConfig {
   updatedAt      DateTime  @updatedAt
 
   property Property @relation(fields: [propertyId], references: [id])
+}
+
+// ─── WhatsApp inbound (guest replies arriving via the Meta webhook) ─────────
+
+model WhatsAppInbound {
+  id          String    @id @default(cuid())
+  propertyId  String
+  fromPhone   String
+  text        String    @default("")
+  waMessageId String    @default("")
+  repliedAt   DateTime? // set when the hotel replies from the Inbox
+  createdAt   DateTime  @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@index([propertyId, createdAt])
+}
+
+// ─── Platform-owner WhatsApp broadcast history (owner → hotel owners) ───────
+
+model PlatformWhatsAppMessage {
+  id           String   @id @default(cuid())
+  businessId   String   @default("") // Property id when sent to a business; "" for custom numbers
+  businessName String   @default("")
+  toPhone      String
+  toName       String   @default("")
+  body         String
+  status       String   @default("queued") // queued | sent | failed | mock
+  error        String   @default("") // provider error when failed
+  providerId   String   @default("")
+  sentBy       String   @default("") // platform user email
+  createdAt    DateTime @default(now())
+}
+
+// ─── Meta (Facebook / Instagram) full integration — per-tenant ───────────────
+
+model MetaIntegration {
+  id             String    @id @default(cuid())
+  propertyId     String    @unique
+  appId          String    @default("")
+  appSecretEnc   String    @default("") // AES-256-GCM encrypted {v}
+  pageId         String    @default("") // Facebook Page id (messages + lead ads)
+  instagramId    String    @default("") // Instagram Business id (optional)
+  adAccountId    String    @default("") // act_<id> for ad campaign management
+  accessTokenEnc String    @default("") // Page/System-user token, AES-256-GCM encrypted
+  verifyToken    String    @default("") // webhook verify token shown for the Meta App dashboard
+  status         String    @default("disconnected") // disconnected | connected | error
+  lastError      String    @default("")
+  lastCheckedAt  DateTime?
+  connectedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  property Property @relation(fields: [propertyId], references: [id])
+}
+
+model MetaLead {
+  id         String   @id @default(cuid())
+  propertyId String
+  leadgenId  String   @unique // Meta lead id — dedupes webhook retries
+  formId     String   @default("")
+  formName   String   @default("")
+  name       String   @default("")
+  email      String   @default("")
+  phone      String   @default("")
+  message    String   @default("") // any free-text field from the lead form
+  source     String   @default("facebook") // facebook | instagram
+  status     String   @default("new") // new | contacted | converted | lost
+  notes      String   @default("")
+  rawJson    String   @default("{}") // full webhook payload for audit
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@index([propertyId, status, createdAt])
+}
+
+model SocialMessage {
+  id         String   @id @default(cuid())
+  propertyId String
+  channel    String   @default("facebook") // facebook | instagram
+  direction  String   @default("inbound") // inbound | outbound
+  externalId String   @default("") // Meta message id (dedupe)
+  senderId   String   @default("")
+  senderName String   @default("")
+  text       String   @default("")
+  status     String   @default("delivered") // delivered | sent | failed
+  threadKey  String   @default("") // conversation key (the user's page-scoped id)
+  createdAt  DateTime @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@index([propertyId, channel, threadKey, createdAt])
+}
+
+model MetaAdCampaign {
+  id              String   @id @default(cuid())
+  propertyId      String
+  campaignId      String // Meta campaign id
+  name            String
+  objective       String   @default("")
+  status          String   @default("paused") // ACTIVE | PAUSED | DELETED | ARCHIVED
+  effectiveStatus String   @default("")
+  dailyBudget     Float    @default(0)
+  lifetimeBudget  Float    @default(0)
+  spend           Float    @default(0)
+  impressions     Int      @default(0)
+  clicks          Int      @default(0)
+  leads           Int      @default(0)
+  reach           Int      @default(0)
+  syncedAt        DateTime @default(now())
+  createdAt       DateTime @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@unique([propertyId, campaignId])
+  @@index([propertyId, syncedAt])
 }
 
 // ─── Booking race-condition guard (holds + idempotency) ──────────────────

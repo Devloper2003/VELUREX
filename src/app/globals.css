@@ -372,3 +372,50 @@
 .command-palette [cmdk-item][data-active-view] {
   background: var(--color-pine-100);
 }
+
+/* ─── All-device friendliness (mobile / tablet polish) ───────────────────── */
+
+/* Never let a stray wide element break the page horizontally on phones. */
+html, body {
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  text-rendering: optimizeLegibility;
+}
+
+/* Long words / emails / ids wrap instead of overflowing small screens. */
+.break-anywhere {
+  overflow-wrap: anywhere;
+}
+
+/* Panels breathe less on phones so content fills the screen, not padding. */
+@media (max-width: 640px) {
+  .panel-header {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .td, .th {
+    white-space: normal;
+  }
+  /* Comfortable 44px-ish tap targets for the primary buttons. */
+  button, [role="button"] {
+    touch-action: manipulation;
+  }
+}
+
+/* Data tables scroll inside their panel instead of stretching the page. */
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Respect users who prefer calm interfaces. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+

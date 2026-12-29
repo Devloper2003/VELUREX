@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  BellRing, ChevronDown, ChevronUp, Clock, Loader2, MessageCircle, PlugZap, RefreshCw, Search, Send, Settings2, Sparkles, TicketCheck,
+  BellRing, ChevronDown, ChevronUp, Clock, Inbox, Loader2, MessageCircle, PlugZap, RefreshCw, Search, Send, Settings2, Sparkles, TicketCheck,
 } from "lucide-react";
 
 interface WhatsAppMessage {
@@ -45,6 +45,13 @@ interface TemplateInfo {
   placeholders: string[];
   sample: string | null; // rendered preview from the server (custom bodies)
   auto: boolean;
+}
+interface InboundMessage {
+  id: string;
+  fromPhone: string;
+  text: string;
+  repliedAt: string | null;
+  createdAt: string;
 }
 
 const TEMPLATE_META: Record<string, { label: string; badge: string }> = {
@@ -89,18 +96,26 @@ export default function WhatsAppView() {
   const [editBody, setEditBody] = useState("");
   const [savingTpl, setSavingTpl] = useState(false);
 
+  // guest replies inbox
+  const [inbound, setInbound] = useState<InboundMessage[]>([]);
+  const [replyingId, setReplyingId] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState("");
+  const [replying, setReplying] = useState(false);
+
   const load = useCallback(async () => {
     try {
-      const [s, m, t] = await Promise.all([
+      const [s, m, t, inb] = await Promise.all([
         api<StatusResponse>("/api/whatsapp/status"),
         api<{ messages: WhatsAppMessage[] }>(
           `/api/whatsapp/messages${qs({ template: templateFilter, status: statusFilter })}`
         ),
         api<{ templates: TemplateInfo[] }>("/api/whatsapp/templates").catch(() => null),
+        api<{ messages: InboundMessage[] }>("/api/whatsapp/inbound").catch(() => null),
       ]);
       setStatus(s);
       setMessages(m.messages);
       if (t) setTemplates(t.templates);
+      if (inb) setInbound(inb.messages);
     } catch {
       /* keep stale */
     }
@@ -223,6 +238,34 @@ export default function WhatsAppView() {
       setSending(false);
     }
   };
+
+  const replyInbound = async (m: InboundMessage) => {
+    if (!replyText.trim()) {
+      toast({ title: "Write a reply first", variant: "destructive" });
+      return;
+    }
+    setReplying(true);
+    try {
+      const r = await api<{ ok: boolean }>('/api/whatsapp/inbound', {
+        method: "POST",
+        body: JSON.stringify({ inboundId: m.id, body: replyText.trim() }),
+      });
+      toast({
+        title: r.ok ? "Reply sent" : "Reply could not be delivered",
+        description: r.ok ? undefined : "Check the WhatsApp connection — the message was saved but Meta rejected it.",
+        variant: r.ok ? "default" : "destructive",
+      });
+      setReplyingId(null);
+      setReplyText("");
+      load();
+    } catch (e) {
+      toast({ title: "Reply failed", description: (e as Error).message, variant: "destructive" });
+    } finally {
+      setReplying(false);
+    }
+  };
+
+  const unreadInbound = inbound.filter((m) => !m.repliedAt).length;
 
   const filteredMessages = (messages ?? []).filter((m) => {
     const q = search.trim().toLowerCase();
@@ -417,6 +460,65 @@ export default function WhatsAppView() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Guest replies inbox */}
+      <div className="panel">
+        <div className="panel-header">
+          <p className="panel-title flex items-center gap-2">
+            <Inbox className="h-4 w-4 text-brass" /> Guest replies
+            {unreadInbound > 0 && <span className="badge border-brass/40 bg-brass-50 text-brass text-[10px]">{unreadInbound} awaiting reply</span>}
+          </p>
+          <button className="btn-ghost h-8 text-xs" onClick={load}>
+            <RefreshCw className="h-3.5 w-3.5" /> Refresh
+          </button>
+        </div>
+        {!inbound.length ? (
+          <p className="text-xs text-muted-ink px-4 py-6 text-center">
+            Guest replies to your WhatsApp messages arrive here via the Cloud API webhook — none yet.
+          </p>
+        ) : (
+          <div className="divide-y divide-line max-h-80 overflow-y-auto scroll-slim">
+            {inbound.slice(0, 50).map((m) => (
+              <div key={m.id} className="px-4 py-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-[13px] font-medium text-pine">{m.fromPhone}</p>
+                  {m.repliedAt ? (
+                    <span className="badge border-ok/40 bg-ok/10 text-ok text-[10px]">replied</span>
+                  ) : (
+                    <span className="badge border-brass/40 bg-brass-50 text-brass text-[10px]">new</span>
+                  )}
+                  <span className="text-[11px] text-muted-ink ml-auto">{fmtDateTime(m.createdAt)}</span>
+                </div>
+                <p className="text-[13px] text-ink mt-1 break-words">{m.text}</p>
+                {replyingId === m.id ? (
+                  <div className="mt-2 space-y-2">
+                    <Textarea
+                      rows={2}
+                      value={replyText}
+                      onChange={(e) => setReplyText(e.target.value)}
+                      maxLength={4000}
+                      placeholder="Type your reply…"
+                    />
+                    <div className="flex gap-2 justify-end">
+                      <Button variant="ghost" size="sm" onClick={() => { setReplyingId(null); setReplyText(""); }}>Cancel</Button>
+                      <Button size="sm" className="btn-brass" onClick={() => replyInbound(m)} disabled={replying || !replyText.trim()}>
+                        {replying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />} Send reply
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    className="btn-outline h-7 text-xs mt-2"
+                    onClick={() => { setReplyingId(m.id); setReplyText(""); }}
+                  >
+                    <Send className="h-3 w-3" /> Reply
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Message log */}
       <div className="panel">

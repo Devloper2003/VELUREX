@@ -11,10 +11,10 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.10.1";
+export const APP_VERSION = "2.12.0";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Fast Pass";
-export const APP_RELEASE_DATE = "2026-10-10";
+export const APP_RELEASE_CODENAME = "Social Command";
+export const APP_RELEASE_DATE = "2026-10-11";
 
 export type ReleaseNote = {
   version: string;
@@ -25,6 +25,18 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.12.0",
+    date: "2026-10-11",
+    codename: "Social Command",
+    highlights: [
+      "Fixed: the WhatsApp connection that never connected — the Test connection button hit a non-existent endpoint (404) and no code path ever flipped a saved config to connected; a real Graph-API verify endpoint now goes live (or explains exactly why not, in Meta's own words), guest replies land in a new inbox with one-click reply, and delivery failures surface their actionable reason instead of a bare 'failed'",
+      "Meta (Facebook/Instagram) complete integration: per-tenant Page connection with encrypted token + webhook signature checks; lead-ads responses become a built-in CRM (new → contacted → converted → lost); Facebook/Instagram DMs arrive in an inbox and are answered from the dashboard; ad campaigns sync live from the Marketing API with spend/impressions/clicks/leads and one-click Start/Pause",
+      "Software-owner console: new Growth & Messaging group — WhatsApp Broadcast (message every hotel owner from the platform number with delivery history) and Meta Ads & Leads (platform campaign management + cross-tenant lead overview)",
+      "Opening logo animation — a once-per-session VELUREX splash (petals bloom, letters rise, brass underline sweeps; reduced-motion aware) — plus all-device responsive polish (no horizontal overflow, wrapping tables, scrollable tab rails)",
+      "Cloudflare auto-deploy: wrangler.jsonc now carries the Workers Builds build command + watch paths, and DEPLOYMENT.md documents connecting GitHub with a push-doesn't-deploy troubleshooting table",
+    ],
+  },
   {
     version: "2.10.1",
     date: "2026-10-10",

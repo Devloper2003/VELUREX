@@ -8,6 +8,7 @@ import {
   CreditCard, ReceiptIndianRupee, TicketPercent, LifeBuoy, Megaphone,
   ScrollText, Network, Settings2, Activity, UserCog, LogOut, Menu, X,
   ChevronDown, ShieldCheck, Search, Command, CornerDownLeft, FlaskConical, Puzzle, Wallet,
+  MessageCircle, Facebook,
 } from "lucide-react";
 import { useSession } from "@/lib/store";
 import { useOwner, type OwnerViewKey } from "@/lib/owner-store";
@@ -38,6 +39,8 @@ import OwnerPaymentGatewaysView from "./views/PaymentGatewaysView";
 import OwnerSettingsView from "./views/SettingsView";
 import OwnerHealthView from "./views/HealthView";
 import OwnerTeamView from "./views/TeamView";
+import OwnerWhatsAppBroadcastView from "./views/WhatsAppBroadcastView";
+import OwnerMetaAdsView from "./views/MetaAdsView";
 
 const VIEW_TITLES: Record<OwnerViewKey, { title: string; sub: string }> = {
   dashboard: { title: "Platform Dashboard", sub: "Velurex HMS · business health at a glance" },
@@ -58,6 +61,8 @@ const VIEW_TITLES: Record<OwnerViewKey, { title: string; sub: string }> = {
   settings: { title: "Platform Settings", sub: "Keys, templates, billing defaults" },
   health: { title: "System Health", sub: "Jobs, queue & backups" },
   team: { title: "Team & Roles", sub: "Platform staff administration" },
+  "whatsapp-broadcast": { title: "WhatsApp Broadcast", sub: "Message hotel owners & related contacts from the platform number" },
+  "meta-ads": { title: "Meta Ads & Leads", sub: "Campaigns, insights & cross-tenant lead oversight" },
 };
 
 const NAV: { group: string; items: { key: OwnerViewKey; label: string; icon: React.ComponentType<{ className?: string }> }[] }[] = [
@@ -95,6 +100,13 @@ const NAV: { group: string; items: { key: OwnerViewKey; label: string; icon: Rea
     ],
   },
   {
+    group: "Growth & Messaging",
+    items: [
+      { key: "whatsapp-broadcast", label: "WhatsApp Broadcast", icon: MessageCircle },
+      { key: "meta-ads", label: "Meta Ads & Leads", icon: Facebook },
+    ],
+  },
+  {
     group: "System",
     items: [
       { key: "audit", label: "Audit Logs", icon: ScrollText },
@@ -125,6 +137,8 @@ const VIEW_COMPONENTS: Record<OwnerViewKey, React.ComponentType> = {
   settings: OwnerSettingsView,
   health: OwnerHealthView,
   team: OwnerTeamView,
+  "whatsapp-broadcast": OwnerWhatsAppBroadcastView,
+  "meta-ads": OwnerMetaAdsView,
 };
 
 /** Persisted collapsible group state. */
@@ -250,7 +264,7 @@ export function OwnerShell() {
                       <div className="flex items-center gap-2.5 text-[13px] text-ink">
                         <ScrollText className="h-4 w-4 text-muted-ink shrink-0" />
                         <span>All actions audited</span>
-                        <span className="badge border-brass/40 bg-brass/10 text-brass ml-auto">16 modules</span>
+                        <span className="badge border-brass/40 bg-brass/10 text-brass ml-auto">18 modules</span>
                       </div>
                     </div>
                     <div className="py-1.5">

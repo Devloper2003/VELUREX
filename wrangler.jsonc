@@ -25,6 +25,13 @@
   "observability": {
     "enabled": true
   },
+  // Workers Builds (GitHub auto-deploy): when the Worker is connected to a Git
+  // repo (Dashboard → velurex-hms → Settings → Build → Connect), every push to
+  // the watched branch runs this command and deploys automatically.
+  "build": {
+    "command": "bun install && bun run build:cf",
+    "watch_dirs": ["src", "prisma", "public"]
+  },
   "vars": {
     // Non-secret runtime flags only. Secrets (DATABASE_URL, AUTH_SECRET,
     // APP_ENCRYPTION_KEY, RAZORPAY_*, WHATSAPP_*) go in `wrangler secret put`.

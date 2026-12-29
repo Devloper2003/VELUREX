@@ -36,6 +36,7 @@ import BookingEngineView from "@/components/views/BookingEngineView";
 import InventoryControlView from "@/components/views/InventoryControlView";
 import ChannelsView from "@/components/views/ChannelsView";
 import WhatsAppView from "@/components/views/WhatsAppView";
+import MetaView from "@/components/views/MetaView";
 import PricingView from "@/components/views/PricingView";
 import SettingsView from "@/components/views/SettingsView";
 import SubscriptionView from "@/components/views/SubscriptionView";
@@ -63,6 +64,7 @@ const VIEW_COMPONENTS: Record<ViewKey, React.ComponentType> = {
   "channel-inventory": InventoryControlView,
   channels: ChannelsView,
   whatsapp: WhatsAppView,
+  meta: MetaView,
   pricing: PricingView,
   settings: SettingsView,
   subscription: SubscriptionView,

@@ -7,6 +7,7 @@ import { LoginScreen } from "@/components/auth/LoginScreen";
 import { AppShell } from "@/components/shell/AppShell";
 import { OwnerShell } from "@/components/owner/OwnerShell";
 import { ImpersonationBanner } from "@/components/owner/ImpersonationBanner";
+import { BrandIntro } from "@/components/shared/BrandIntro";
 import { isPlatformRole } from "@/lib/owner-roles";
 import { Loader2 } from "lucide-react";
 
@@ -32,18 +33,31 @@ export default function Home() {
     );
   }
 
+  const intro = <BrandIntro />;
+
   if (!user) {
-    return <LoginScreen />;
+    return (
+      <>
+        {intro}
+        <LoginScreen />
+      </>
+    );
   }
 
   // Platform console — the software owner AND invited team members
   // (platform_admin / platform_support / platform_finance) all land here.
   if (isPlatformRole(user.role)) {
-    return <OwnerShell />;
+    return (
+      <>
+        {intro}
+        <OwnerShell />
+      </>
+    );
   }
 
   return (
     <div className="min-h-screen flex flex-col">
+      {intro}
       {impersonation.active && <ImpersonationBanner />}
       <div className="flex-1 flex flex-col">
         <AppShell />

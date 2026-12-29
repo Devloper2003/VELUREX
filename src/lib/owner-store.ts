@@ -9,6 +9,7 @@ export type OwnerViewKey =
   | "businesses" | "add-business" | "users" | "onboarding"
   | "subscriptions" | "addons" | "billing" | "coupons" | "payment-gateways"
   | "tickets" | "announcements"
+  | "whatsapp-broadcast" | "meta-ads"
   | "audit" | "integrations" | "settings" | "health" | "team";
 
 interface OwnerState {

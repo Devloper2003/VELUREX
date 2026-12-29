@@ -55,12 +55,12 @@ export async function getWhatsAppCreds(propertyId: string): Promise<WhatsAppCred
   return null;
 }
 
-/** Send via Meta Cloud API with the given credentials. Returns provider status + id. */
+/** Send via Meta Cloud API with the given credentials. Returns provider status + id + the raw Meta error when failed. */
 export async function sendViaCloudApi(
   creds: WhatsAppCreds,
   toPhone: string,
   body: string
-): Promise<{ status: "sent" | "failed"; providerId: string }> {
+): Promise<{ status: "sent" | "failed"; providerId: string; error: string }> {
   try {
     const res = await fetch(`https://graph.facebook.com/v18.0/${creds.phoneNumberId}/messages`, {
       method: "POST",
@@ -73,14 +73,42 @@ export async function sendViaCloudApi(
       }),
       signal: AbortSignal.timeout(10000),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({})) as {
+      messages?: { id?: string }[];
+      error?: { message?: string; code?: number; error_subcode?: number; error_data?: { details?: string } };
+    };
     if (res.ok) {
-      return { status: "sent", providerId: data?.messages?.[0]?.id || "" };
+      return { status: "sent", providerId: data?.messages?.[0]?.id || "", error: "" };
     }
-    return { status: "failed", providerId: "" };
-  } catch {
-    return { status: "failed", providerId: "" };
+    const detail = data?.error?.error_data?.details || data?.error?.message || "";
+    return { status: "failed", providerId: "", error: explainWaError(res.status, data?.error?.code, detail) };
+  } catch (e) {
+    return {
+      status: "failed",
+      providerId: "",
+      error: e instanceof Error && e.name === "TimeoutError"
+        ? "Meta did not respond within 10s — check the server's internet access to graph.facebook.com."
+        : "Network error reaching graph.facebook.com — check the server's internet access.",
+    };
   }
+}
+
+/** Translate Meta's raw error codes into the exact next step for the hotel. */
+export function explainWaError(httpStatus: number, code?: number, detail?: string): string {
+  const base = detail || `Meta API responded with HTTP ${httpStatus}${code ? ` (code ${code})` : ""}.`;
+  if (code === 131026 || base.includes("not in an allowed list") || base.includes("recipient phone number")) {
+    return `${base} — in Meta App Dashboard → WhatsApp → API Setup, add this recipient as a Test Number while the app is in Development mode (live numbers need the business verified).`;
+  }
+  if (code === 131047 || base.includes("re-engagement") || base.includes("24")) {
+    return `${base} — a business-initiated free-text message is only allowed within 24h of the guest's last reply; outside it, send an approved template.`;
+  }
+  if (code === 190 || httpStatus === 401 || base.includes("access token")) {
+    return `${base} — the access token expired or was revoked; paste a fresh one in step 1 and verify again.`;
+  }
+  if (code === 100 || httpStatus === 404) {
+    return `${base} — the Phone Number ID looks wrong; copy it again from Meta App Dashboard → WhatsApp → API Setup.`;
+  }
+  return base;
 }
 
 /**
@@ -94,7 +122,7 @@ export async function sendViaCloudApiImage(
   toPhone: string,
   image: Buffer,
   caption: string
-): Promise<{ status: "sent" | "failed"; providerId: string }> {
+): Promise<{ status: "sent" | "failed"; providerId: string; error: string }> {
   try {
     const form = new FormData();
     form.append("messaging_product", "whatsapp");
@@ -105,9 +133,11 @@ export async function sendViaCloudApiImage(
       body: form,
       signal: AbortSignal.timeout(15000),
     });
-    const upData = (await upRes.json().catch(() => ({}))) as { id?: string };
+    const upData = (await upRes.json().catch(() => ({}))) as { id?: string; error?: { message?: string } };
     const mediaId = upData.id;
-    if (!upRes.ok || !mediaId) return { status: "failed", providerId: "" };
+    if (!upRes.ok || !mediaId) {
+      return { status: "failed", providerId: "", error: `Media upload failed: ${upData.error?.message ?? `HTTP ${upRes.status}`}` };
+    }
 
     const res = await fetch(`https://graph.facebook.com/v18.0/${creds.phoneNumberId}/messages`, {
       method: "POST",
@@ -120,26 +150,45 @@ export async function sendViaCloudApiImage(
       }),
       signal: AbortSignal.timeout(10000),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({})) as {
+      messages?: { id?: string }[];
+      error?: { message?: string; code?: number; error_data?: { details?: string } };
+    };
     if (res.ok) {
-      return { status: "sent", providerId: data?.messages?.[0]?.id || "" };
+      return { status: "sent", providerId: data?.messages?.[0]?.id || "", error: "" };
     }
-    return { status: "failed", providerId: "" };
-  } catch {
-    return { status: "failed", providerId: "" };
+    return { status: "failed", providerId: "", error: explainWaError(res.status, data?.error?.code, data?.error?.error_data?.details || data?.error?.message) };
+  } catch (e) {
+    return {
+      status: "failed",
+      providerId: "",
+      error: e instanceof Error ? `Media send failed: ${e.message}` : "Media send failed: network error",
+    };
   }
 }
-
 export async function sendWhatsApp({ propertyId, toPhone, templateName, body, reservationId }: SendArgs) {
   const creds = await getWhatsAppCreds(propertyId);
 
   let status: "mock" | "sent" | "failed" = "mock";
   let providerId = "";
+  let error = "";
 
   if (creds) {
     const result = await sendViaCloudApi(creds, toPhone, body);
     status = result.status;
     providerId = result.providerId;
+    error = result.error;
+  } else {
+    error = "No WhatsApp provider configured — saved as a simulated (mock) message. Connect the WhatsApp Cloud API in Settings → WhatsApp API to send for real.";
+  }
+
+  // A repeated send failure is an early signal the stored credentials went bad
+  // — surface it on the config row so the connect panel can show "error".
+  if (status === "failed" && creds?.source === "tenant") {
+    await db.whatsAppConfig.updateMany({
+      where: { propertyId, status: "connected" },
+      data: { status: "error", lastError: error.slice(0, 500), lastCheckedAt: new Date() },
+    });
   }
 
   return db.whatsAppMessage.create({

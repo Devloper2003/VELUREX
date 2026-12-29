@@ -2,7 +2,7 @@ import {
   LayoutDashboard, CalendarRange, Users, DoorOpen, Tag, BedDouble,
   ConciergeBell, ChefHat, ReceiptIndianRupee, BrushCleaning, Wrench,
   MoonStar, BarChart3, Globe, MessageCircle, TrendingUp, Settings2,
-  Network, Grid3X3, Link2, CreditCard, UserRoundCheck, Rocket,
+  Network, Grid3X3, Link2, CreditCard, UserRoundCheck, Rocket, Facebook,
 } from "lucide-react";
 import type { ViewKey } from "@/lib/store";
 
@@ -61,6 +61,7 @@ export const NAV: NavEntry[] = [
     ],
   },
   { key: "whatsapp", label: "WhatsApp Integration", icon: MessageCircle },
+  { key: "meta", label: "Meta & Social", icon: Facebook },
   { key: "pricing", label: "Dynamic Pricing", icon: TrendingUp },
   { key: "settings", label: "Settings", icon: Settings2 },
   { key: "subscription", label: "My Subscription", icon: CreditCard },
@@ -86,6 +87,7 @@ export const VIEW_TITLES: Record<ViewKey, string> = {
   "channel-inventory": "Inventory Control — Unified Availability",
   channels: "Channels & OTAs",
   whatsapp: "WhatsApp Business",
+  meta: "Meta & Social — Leads, Messages, Ads",
   pricing: "Dynamic Pricing",
   settings: "Settings",
   subscription: "My Subscription",

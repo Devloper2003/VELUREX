@@ -25,10 +25,18 @@ export async function POST(req: NextRequest) {
     body: `✅ Test message from ${staffName} via Velurex HMS — your WhatsApp Cloud API connection is working.`,
   });
 
+  const metaError = (message as unknown as { error?: string }).error ?? "";
   return NextResponse.json({
     ok: message.status !== "failed",
     status: message.status,
     providerId: message.providerId,
     messageId: message.id,
+    error: metaError,
+    hint:
+      message.status === "failed"
+        ? metaError
+        : message.status === "mock"
+          ? "Saved as a simulated message — no provider is connected yet. Verify the connection to go live."
+          : "Delivered through Meta — the connection is live.",
   });
 }

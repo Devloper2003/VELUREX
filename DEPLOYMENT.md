@@ -45,6 +45,30 @@ bun run deploy:cf                   # builds for Workers + deploys
 
 The first deploy creates a `*.workers.dev` URL. Add a custom domain in the Cloudflare dashboard (Workers → velurex-hms → Domains & Routes).
 
+### 1a. Auto-deploy from GitHub (Workers Builds)
+
+`bun run deploy:cf` deploys **from your machine only** — pushing to GitHub does nothing until the Worker is connected to the repo. To make every `git push` deploy automatically:
+
+1. Cloudflare dashboard → **Compute (Workers) → velurex-hms → Settings → Build → Connect Git** (or *Create → Workers → Import a repository* if the Worker doesn't exist yet).
+2. Authorize GitHub, pick `Devloper2003/VELUREX`, branch **`main`**.
+3. Build settings (now also declared in `wrangler.jsonc`):
+   - **Build command:** `bun install && bun run build:cf`
+   - **Deploy command:** `npx wrangler deploy`
+   - Watch paths: `src`, `prisma`, `public` (builds skip when other files change).
+4. Add the same variables as Production environment variables (or keep `wrangler secret put` values — they persist): `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, `APP_ENCRYPTION_KEY`.
+5. Save, then *Retry build* once — the first Git build proves the pipeline.
+
+**If a push does NOT auto-deploy, check in this order** (Builds → Deployment history shows the reason):
+
+| Symptom | Cause → fix |
+|---|---|
+| No build appears at all | Worker was deployed only via CLI (`wrangler deploy`) — connect Git as above. CLI deploys and Git deploys are separate pipelines. |
+| Build runs but deploy fails | Missing `DATABASE_URL`/`AUTH_SECRET`/`APP_ENCRYPTION_KEY` in the build's environment — add them in Builds → Settings → Variables. |
+| Build fails at `prisma generate` | The `postinstall` needs network — make sure *Skip builds* is off and the build command includes `bun install`. |
+| Push to a different branch | Only the watched branch auto-deploys — set Branch control to `main` (and enable Preview builds for others if wanted). |
+| "You have triggered too many builds" | Free plan build-minute limit — wait or upgrade. |
+| Old version still live | The deploy succeeded but served from cache — hard-refresh; check the deployment timestamp in Builds history. |
+
 ---
 
 ## 2. Vercel (original target)

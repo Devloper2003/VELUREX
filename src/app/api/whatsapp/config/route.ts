@@ -7,9 +7,13 @@ import { randomBytes } from "crypto";
 
 /**
  * Per-tenant WhatsApp Cloud API self-service connection.
- *   GET /api/whatsapp/config  → masked config + webhook URL + effective provider
- *   PUT /api/whatsapp/config  → hotel_admin saves credentials (token encrypted at
- *                               rest, NEVER returned in full — only a masked hint)
+ *   GET  /api/whatsapp/config  → masked config + webhook URL + effective provider
+ *   PUT  /api/whatsapp/config  → hotel_admin saves credentials (token encrypted at
+ *                                rest, NEVER returned in full — only a masked hint)
+ *   POST /api/whatsapp/config  → { action: "verify" } live-verifies against Meta
+ *                                and flips the connection to connected/error —
+ *                                this is the step that actually turns the
+ *                                connection ON (saving alone never does).
  */
 
 function webhookUrlFrom(req: NextRequest): string {
@@ -97,4 +101,86 @@ export async function PUT(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true, id: cfg.id, verifyToken: cfg.verifyToken });
+}
+
+/** Live check against Meta Graph API — verifies the token can see the phone number. */
+async function verifyWithMeta(phoneNumberId: string, token: string): Promise<{ ok: boolean; message: string }> {
+  const redact = (msg: string) => (token ? msg.split(token).join("[redacted]") : msg);
+  try {
+    const res = await fetch(
+      `https://graph.facebook.com/v18.0/${phoneNumberId}?fields=id,display_phone_number,verified_name&access_token=${encodeURIComponent(token)}`,
+      { signal: AbortSignal.timeout(8000) }
+    );
+    const data = (await res.json().catch(() => ({}))) as {
+      id?: string;
+      display_phone_number?: string;
+      verified_name?: string;
+      error?: { message?: string; code?: number; error_data?: { details?: string } };
+    };
+    if (res.ok && data.id) {
+      return {
+        ok: true,
+        message: `Meta verified the connection${data.display_phone_number ? ` for +${data.display_phone_number}` : ""}${data.verified_name ? ` (${data.verified_name})` : ""} — the hotel's WhatsApp number is live.`,
+      };
+    }
+    const { explainWaError } = await import("@/lib/whatsapp");
+    return {
+      ok: false,
+      message: redact(explainWaError(res.status, data.error?.code, data.error?.error_data?.details || data.error?.message || "")),
+    };
+  } catch {
+    return {
+      ok: false,
+      message:
+        "Verification pending — credentials are saved, but the server could not reach graph.facebook.com right now. Retry the test from a network with Meta access.",
+    };
+  }
+}
+
+/** POST /api/whatsapp/config — { action: "verify" } flips the connection live (or records why it cannot). */
+export async function POST(req: NextRequest) {
+  const auth = await requireAuth(req, ["hotel_admin"]);
+  if ("error" in auth) return auth.error;
+  const { propertyId, sub, name: staffName } = auth.session;
+
+  const body = await req.json().catch(() => ({}));
+  if (String(body.action ?? "") !== "verify") {
+    return NextResponse.json({ error: "Unknown action — use { action: 'verify' }" }, { status: 400 });
+  }
+
+  const cfg = await db.whatsAppConfig.findUnique({ where: { propertyId } });
+  if (!cfg?.accessTokenEnc || !cfg.phoneNumberId) {
+    return NextResponse.json(
+      { error: "Save the Phone Number ID and Access Token first, then run Verify." },
+      { status: 400 }
+    );
+  }
+  const token = decryptJSON<{ token?: string }>(cfg.accessTokenEnc).token ?? "";
+  if (!token) {
+    return NextResponse.json({ error: "The stored token is unreadable — paste it again in step 1 and save." }, { status: 400 });
+  }
+
+  const result = await verifyWithMeta(cfg.phoneNumberId, token);
+
+  await db.whatsAppConfig.update({
+    where: { propertyId },
+    data: {
+      status: result.ok ? "connected" : "error",
+      lastError: result.ok ? "" : result.message.slice(0, 500),
+      lastCheckedAt: new Date(),
+      ...(result.ok ? { connectedAt: new Date() } : {}),
+    },
+  });
+
+  await logActivity({
+    propertyId,
+    staffId: sub,
+    staffName,
+    action: result.ok ? "WHATSAPP_VERIFY_OK" : "WHATSAPP_VERIFY_FAILED",
+    entity: "whatsapp_config",
+    entityId: cfg.id,
+    details: result.message,
+  });
+
+  return NextResponse.json({ ok: result.ok, message: result.message });
 }

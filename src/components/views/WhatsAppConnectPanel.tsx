@@ -143,11 +143,14 @@ export default function WhatsAppConnectPanel({ isAdmin }: { isAdmin: boolean }) 
     setBusy("test");
     try {
       const run = async () => {
-        const r = await api<{ ok: boolean; status: string; error: string }>("/api/whatsapp/config/test", { method: "POST" });
+        const r = await api<{ ok: boolean; message: string }>("/api/whatsapp/config", {
+          method: "POST",
+          body: JSON.stringify({ action: "verify" }),
+        });
         if (r.ok) {
-          toast({ title: "WhatsApp connected 🎉", description: "Meta verified your credentials. Your hotel number is now live." });
+          toast({ title: "WhatsApp connected 🎉", description: r.message || "Meta verified your credentials. Your hotel number is now live." });
         } else {
-          toast({ title: "Connection test failed", description: r.error || "Check your credentials and try again.", variant: "destructive" });
+          toast({ title: "Connection test failed", description: r.message || "Check your credentials and try again.", variant: "destructive" });
         }
         await load();
       };
@@ -180,13 +183,13 @@ export default function WhatsAppConnectPanel({ isAdmin }: { isAdmin: boolean }) 
     }
     setBusy("testMsg");
     try {
-      const r = await api<{ ok: boolean; status: string }>("/api/whatsapp/config/test-message", {
+      const r = await api<{ ok: boolean; status: string; error: string; hint: string }>("/api/whatsapp/config/test-message", {
         method: "POST",
         body: JSON.stringify({ phone: testPhone }),
       });
       if (r.status === "sent") toast({ title: "Test message sent", description: `Delivered to ${testPhone} via your WhatsApp number.` });
-      else if (r.status === "mock") toast({ title: "Simulated (mock) message", description: "No live credentials yet — connect WhatsApp Cloud API to send real messages." });
-      else toast({ title: "Send failed", description: "Meta rejected the message — check the token and phone number.", variant: "destructive" });
+      else if (r.status === "mock") toast({ title: "Simulated (mock) message", description: "No live credentials yet — run Verify to go live first." });
+      else toast({ title: "Send failed", description: r.error || r.hint || "Meta rejected the message — check the token and phone number.", variant: "destructive" });
     } catch (e) {
       toast({ title: "Send failed", description: e instanceof Error ? e.message : "", variant: "destructive" });
     } finally {
