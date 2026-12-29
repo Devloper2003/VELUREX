@@ -7,11 +7,37 @@ import { LoginScreen } from "@/components/auth/LoginScreen";
 import { AppShell } from "@/components/shell/AppShell";
 import { OwnerShell } from "@/components/owner/OwnerShell";
 import { ImpersonationBanner } from "@/components/owner/ImpersonationBanner";
-import { BrandIntro } from "@/components/shared/BrandIntro";
 import { isPlatformRole } from "@/lib/owner-roles";
 import { Loader2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+
+/**
+ * Google Business Profile connects via a round-trip to Google's consent screen
+ * (/api/settings/google/callback) which returns to "/" with ?gbp=… — surface
+ * the outcome as a toast and clean the URL.
+ */
+function useGoogleReturnToast() {
+  const { toast } = useToast();
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const outcome = url.searchParams.get("gbp");
+    if (!outcome) return;
+    const reason = url.searchParams.get("reason");
+    const name = url.searchParams.get("name");
+    url.searchParams.delete("gbp");
+    url.searchParams.delete("reason");
+    url.searchParams.delete("name");
+    window.history.replaceState({}, "", url.toString());
+    if (outcome === "connected") {
+      toast({ title: "Google Business Profile connected", description: name ? `Listing: ${name} — open Settings to see live reviews` : "Open Settings to see live reviews" });
+    } else {
+      toast({ title: "Google Business Profile not connected", description: reason ?? "Google sign-in did not complete", variant: "destructive" });
+    }
+  }, [toast]);
+}
 
 export default function Home() {
+  useGoogleReturnToast();
   const { user, hydrated, token } = useSession();
   const impersonation = useImpersonation();
 
@@ -33,31 +59,18 @@ export default function Home() {
     );
   }
 
-  const intro = <BrandIntro />;
-
   if (!user) {
-    return (
-      <>
-        {intro}
-        <LoginScreen />
-      </>
-    );
+    return <LoginScreen />;
   }
 
   // Platform console — the software owner AND invited team members
   // (platform_admin / platform_support / platform_finance) all land here.
   if (isPlatformRole(user.role)) {
-    return (
-      <>
-        {intro}
-        <OwnerShell />
-      </>
-    );
+    return <OwnerShell />;
   }
 
   return (
     <div className="min-h-screen flex flex-col">
-      {intro}
       {impersonation.active && <ImpersonationBanner />}
       <div className="flex-1 flex flex-col">
         <AppShell />

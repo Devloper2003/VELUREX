@@ -15,6 +15,8 @@ The app needs a PostgreSQL database and 2 stable secrets:
 
 Optional keys: `RAZORPAY_KEY_ID`/`RAZORPAY_KEY_SECRET` (real payments; mock mode without them) and `WHATSAPP_TOKEN`/`WHATSAPP_PHONE_ID` (Meta Cloud API; simulated mode without them).
 
+**Google Business Profile (optional, live reviews in Settings):** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_BP_REDIRECT_URI = https://<your-domain>/api/settings/google/callback`. See *1b. Google Business Profile setup* below. Without them the app works normally and the Google card simply explains that sign-in is not configured yet.
+
 `GET /api/health` is a public probe that returns `503` when the DB is unreachable — use it as the health check on every platform.
 
 ---
@@ -28,8 +30,13 @@ bunx wrangler login                 # one-time (opens browser)
 bunx wrangler secret put DATABASE_URL        # Neon POOLED url
 bunx wrangler secret put AUTH_SECRET
 bunx wrangler secret put APP_ENCRYPTION_KEY
+bunx wrangler secret put GOOGLE_CLIENT_ID        # optional — Google Business Profile
+bunx wrangler secret put GOOGLE_CLIENT_SECRET    # optional — Google Business Profile
+# GOOGLE_BP_REDIRECT_URI is a plain variable: wrangler.jsonc → vars (it is not a secret)
 bun run deploy:cf                   # builds for Workers + deploys
 ```
+
+Push the updated `wrangler.jsonc` **after** secrets exist — `wrangler deploy` reads the name from the file and never overwrites secrets.
 
 - Config lives in [`wrangler.jsonc`](./wrangler.jsonc) (`name`, `compatibility_flags: ["nodejs_compat"]`, assets binding) and [`open-next.config.ts`](./open-next.config.ts).
 - The Workers build sets `BUILD_TARGET=cloudflare`, which switches Next Image to `unoptimized` (the sharp-based optimizer cannot run in workerd).
@@ -61,7 +68,7 @@ The first deploy creates a `*.workers.dev` URL. Add a custom domain in the Cloud
 1. Cloudflare dashboard → **Workers & Pages → velurex → Settings → Build → Connect Git** (or *Create → Workers → Import a repository* if the Worker doesn't exist yet).
 2. Authorize GitHub, pick `Devloper2003/VELUREX`, branch **`main`**.
 3. Build settings (the dashboard shows `npm run build:cf` + `npx wrangler deploy` — keep those; they match `package.json` and `wrangler.jsonc`):
-   - **Build command:** `npm run build:cf`
+   - **Build command:** `bun install && bun run build:cf` (same as `build.command` in `wrangler.jsonc` — keep them identical or Workers Builds asks you to "update wrangler.jsonc")
    - **Deploy command:** `npx wrangler deploy`
    - Watch paths: `src`, `prisma`, `public` (builds skip when other files change).
 4. Add the same variables as Production environment variables (or keep `wrangler secret put` values — they persist): `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, `APP_ENCRYPTION_KEY`.
@@ -78,6 +85,21 @@ The first deploy creates a `*.workers.dev` URL. Add a custom domain in the Cloud
 | Push to a different branch | Only the watched branch auto-deploys — set Branch control to `main` (and enable Preview builds for others if wanted). |
 | "You have triggered too many builds" | Free plan build-minute limit — wait or upgrade. |
 | Old version still live | The deploy succeeded but served from cache — hard-refresh; check the deployment timestamp in Builds history. |
+
+### 1b. Google Business Profile setup (live reviews & replies in Settings)
+
+1. **Google Cloud Console** → create (or pick) a project → *APIs & Services → Library* → enable **Google Business Profile API**, **Business Information API** and **Account Management API**.
+2. *APIs & Services → OAuth consent screen*: External, fill app name/support email, add your Google account as a **Test user** (in *Testing* mode refresh tokens expire after 7 days — publish the app to *In production* for stable tokens; the `business.manage` scope needs Google verification for other users, but you only need it for your own account).
+3. *APIs & Services → Credentials → Create credentials → OAuth client ID* → **Web application** → *Authorised redirect URI*: `https://<your-domain>/api/settings/google/callback`.
+4. Store the client id/secret as **secrets** (never in source):
+   ```bash
+   bunx wrangler secret put GOOGLE_CLIENT_ID
+   bunx wrangler secret put GOOGLE_CLIENT_SECRET
+   ```
+   and set the redirect URI as a Worker variable in the dashboard (`GOOGLE_BP_REDIRECT_URI`) — the app also derives it from the request origin when the variable is absent.
+5. In the hotel dashboard → **Settings → Google Business Profile → Continue with Google** → sign in with the account that manages the listing. Reviews, rating and replies then appear live and refresh every 60 seconds (and instantly on every sync/reply).
+
+Redirect round-trip works from a custom domain or the `*.workers.dev` URL — the redirect URI must exactly match what is registered in Google.
 
 ---
 

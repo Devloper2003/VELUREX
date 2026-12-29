@@ -6,7 +6,6 @@ import {
   Eye, EyeOff, Lock, Mail, ShieldCheck, Loader2, ArrowRight, Hotel, Globe2, LineChart, BadgeCheck, KeyRound, Smartphone,
 } from "lucide-react";
 import { useSession, SessionUser } from "@/lib/store";
-import { BrandMarkAnimated } from "@/components/shared/BrandIntro";
 
 /**
  * Velurex HMS — Login screen (finalized brand mockup).
@@ -215,7 +214,7 @@ export function LoginScreen() {
         <div className="absolute inset-0 opacity-[0.08]" style={{ backgroundImage: "radial-gradient(circle at 15% 85%, #B9873E 0, transparent 42%)" }} />
 
         <div className="relative flex items-center justify-between p-9 pb-0">
-          <BrandMarkAnimated size={56} />
+          <BrandMark size={56} />
           <div className="hidden xl:flex items-center gap-2.5 text-[10.5px] font-semibold tracking-[0.14em] uppercase text-panel/85">
             <span>Smart Hotels</span>
             <span className="h-3 w-px bg-brass/60" />

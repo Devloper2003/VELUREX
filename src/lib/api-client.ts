@@ -18,13 +18,22 @@ export async function api<T = unknown>(path: string, options: RequestInit = {}):
     },
   });
   let data: unknown = null;
+  let json = false;
   try {
     data = await res.json();
+    json = true;
   } catch {
     data = {};
   }
   if (!res.ok) {
-    const msg = (data as { error?: string })?.error || `Request failed (${res.status})`;
+    const serverMsg = (data as { error?: string })?.error;
+    // Non-JSON failures (edge 5xx pages, network proxies, a stale cached shell
+    // calling a route that no longer exists) get an actionable line instead of
+    // a bare number like "Request failed (501)".
+    const fallback = json
+      ? `Request failed (${res.status})`
+      : `Request failed (${res.status}${res.statusText ? ` ${res.statusText}` : ""}) — the server did not answer this request properly. Hard-refresh the app (Ctrl/Cmd + Shift + R) and try again; if it persists, note what you were doing and report it to support.`;
+    const msg = serverMsg || fallback;
     const err = new Error(msg) as Error & { status?: number; body?: unknown };
     err.status = res.status;
     err.body = data; // full payload — e.g. { error, fieldErrors } for inline form errors

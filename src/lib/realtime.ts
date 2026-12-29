@@ -24,7 +24,7 @@ export type RealtimeStatus = "connecting" | "online" | "offline";
 export type RealtimeEvent = { event: string; data: unknown; ts: number };
 
 /** Events the server pushes (see src/lib/realtime-server.ts emit sites). */
-const REALTIME_EVENTS = ["kot:update", "activity:new", "night-audit:done", "folio:update"] as const;
+const REALTIME_EVENTS = ["kot:update", "activity:new", "night-audit:done", "folio:update", "google:update"] as const;
 
 const DEFAULT_ROOM = "global";
 

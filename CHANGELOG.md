@@ -12,6 +12,28 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.13.0] — 2026-12-29 · Open Lotus
+
+### Added — launch animation on every open (all devices)
+- Opening the app (phone, tablet, desktop, installed PWA) now plays a launch splash: the real Velurex mark pops in, a brass halo expands behind it, a highlight sweeps across the tile, the wordmark and caption rise, a thin progress line fills — then the veil lifts and the dashboard appears. It is rendered from the root layout so it covers every entry screen (login, hotel dashboard, owner console, booking page) and uses CSS keyframes that start at first paint, before hydration. `prefers-reduced-motion` gets a quiet fade.
+- The splash background is the manifest `background_color`, so the OS-generated install splash hands over seamlessly to the animated one.
+- Removed: the once-per-session overlay that sat above the page and the animated logo in the login header (header mark is static now). Redirect bounces (OAuth/payment return within 15s) are not a fresh open and skip the choreography.
+
+### Added — Google Business Profile, real and live
+- **Real OAuth connection.** "Continue with Google" starts an authorization-code flow with PKCE and the `business.manage` scope only. The round-trip is bound to the tenant by an encrypted, one-shot state cookie; Google returns to `/api/settings/google/callback`, which exchanges the code, lists the account's Business Profile locations, binds the matching one and lands back with a toast. Access + refresh tokens are encrypted at rest (AES-256-GCM) inside `Property.googleProfile` and are stripped from every client payload.
+- **Live data.** `GET /api/settings/google` reads locations, reviews, average rating and review count straight from Google (refreshing the token transparently). The Settings card and dialog show rating / review count / latest reviews, refresh every 60s while connected and also instantly on the realtime event `google:update` (pushed after every sync, reply and disconnect).
+- **Interaction.** Owners write replies to Google reviews from Settings (publish / update / delete) — written to Google immediately. Several listings on one account → a picker binds the right one.
+- **Reconnect flow.** When Google rejects the stored sign-in (revoked token, testing-mode expiry) the card flips to a reconnect state with Google's own reason.
+- **Credentials only in the environment.** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (and optional `GOOGLE_BP_REDIRECT_URI`) — never in source. Until configured, the connect step returns a plain explanation of what the platform owner must add; a dev-only `GOOGLE_DEV_BASE` (ignored in production) lets the whole flow run against a mock.
+
+### Fixed — hotel-owner dashboard error noise
+- Google connect no longer answers **400** for an empty/invalid typed email (the typed-email step no longer exists; a missing setup is reported as a clear message, not a 4xx).
+- Platform console **Health** view can no longer 500 when the database-size raw query is unsupported — size reports as unavailable instead.
+- Non-JSON server failures now read as an actionable sentence ("hard-refresh and retry") instead of a bare `Request failed (501)`.
+- Service-worker cache version bumped so installed PWAs pick up the new shell on the next open.
+
+---
+
 ## [2.12.4] — 2026-12-29 · Pinned
 
 ### Fixed — sidebar actually frozen now

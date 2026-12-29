@@ -1,5 +1,5 @@
 /* Velurex HMS — offline-first service worker */
-const CACHE = "velurex-v1";
+const CACHE = "velurex-v2.13.0";
 const SHELL = ["/", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {

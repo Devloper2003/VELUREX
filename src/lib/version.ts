@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.12.4";
+export const APP_VERSION = "2.13.0";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Pinned";
+export const APP_RELEASE_CODENAME = "Open Lotus";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,18 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.13.0",
+    date: "2026-12-29",
+    codename: "Open Lotus",
+    highlights: [
+      "Launch animation on every open — the app now opens with the real Velurex mark blooming in (tile pop, brass halo, highlight sweep, wordmark rise, progress fill) and then the veil lifts onto the dashboard. It plays on phone, tablet and desktop alike, including the installed PWA, because the splash background now matches the manifest native install splash, and honours reduced-motion. The old once-per-session overlay and the animated logo in the login header were removed; headers are still",
+      "Google Business Profile is now a real, live integration instead of a typed-in email: the hotel admin signs in with Google (OAuth 2.0 + PKCE, Business Profile scope only), access/refresh tokens are AES-256-GCM encrypted in the property row and never leave the server. Settings shows the listing rating and review count read live from Google (60s auto-refresh plus an instant realtime push on every sync/reply), lists latest reviews and lets the owner publish or delete replies directly on the listing. If several listings belong to the account, one is picked to bind. Reconnect is prompted the moment Google rejects the stored sign-in",
+      "Google credentials live only in the environment (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET) — add them with `wrangler secret put`. Until they exist the connect button explains exactly what the platform owner must add, instead of throwing an error",
+      "Fixed the 4xx/5xx noise in the hotel-owner dashboard: connecting Google no longer fails with a 400 on an empty or invalid email (the typed-email step is gone), the platform Health view can no longer crash on the database-size probe, and non-JSON server failures now read as an actionable sentence instead of a bare Request failed (501).",
+      "Service-worker cache bumped so every installed PWA picks up the new opening animation and Google screens on the next open",
+    ],
+  },
   {
     version: "2.12.4",
     date: "2026-12-29",

@@ -15,6 +15,7 @@ const PUBLIC_PATHS = [
   "/api/auth/login",
   "/api/auth/logout",
   "/api/auth/2fa/challenge", // second login factor — pre-session by design
+  "/api/settings/google/callback", // Google OAuth return trip — bound to tenant by an encrypted state cookie
   "/api/booking-engine/availability",
   "/api/booking-engine/book",
   "/api/booking-engine/hold",

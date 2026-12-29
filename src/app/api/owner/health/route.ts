@@ -29,8 +29,17 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: "desc" },
       take: 10,
     }),
-    // Postgres equivalent of the old SQLite pragma page math.
-    db.$queryRaw<{ size: bigint }[]>`SELECT pg_database_size(current_database()) AS size`,
+    // Postgres equivalent of the old SQLite pragma page math. Must never fail
+    // the whole Health view (e.g. a driver without raw support, or a restricted
+    // role) — size simply reports as unavailable.
+    (async (): Promise<{ size: bigint } | null> => {
+      try {
+        const rows = await db.$queryRaw<{ size: bigint }[]>`SELECT pg_database_size(current_database()) AS size`;
+        return rows[0] ?? null;
+      } catch {
+        return null;
+      }
+    })(),
     db.property.count({ where: { deletedAt: null, ...notDemoTenantId(scope) } }),
   ]);
 
@@ -50,7 +59,7 @@ export async function GET(req: NextRequest) {
       createdAt: e.createdAt,
     })),
     database: {
-      sizeBytes: Number(sizeRows[0]?.size ?? 0),
+      sizeBytes: Number(sizeRows?.size ?? 0),
       properties: propertyCount,
       provider: "PostgreSQL · Neon",
       latencyMs: dbLatencyMs,

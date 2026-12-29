@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api-client";
 import { fmtDate, fmtDateTime, inr } from "@/lib/format";
 import { useSession } from "@/lib/store";
+import { useRealtime } from "@/lib/realtime";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -18,7 +19,7 @@ import {
   Loader2, Save, UserPlus, Pencil, Building2, CalendarClock, ShieldCheck, ScrollText, RefreshCw,
   Copy, Check, CheckCircle2, MapPin, FileText, ImageIcon, BedDouble, KeyRound, Clock3,
   Globe, Eye, ExternalLink, Camera, Store,
-  ChevronRight, Unlink,
+  ChevronRight, Unlink, Star, Send, Trash2, AlertTriangle,
   Search, MoreVertical, Users, UserCheck, UserX, TrendingUp, LogIn, LogOut,
   IndianRupee, Wallet, ArrowUpRight, ArrowDownRight, ConciergeBell, UtensilsCrossed,
   Sparkles, CalendarDays, ReceiptIndianRupee,
@@ -32,6 +33,33 @@ interface GoogleProfile {
   accountEmail?: string;
   profileName?: string;
   lastSyncedAt?: string | null;
+  locationName?: string;
+  rating?: number | null;
+  reviewCount?: number | null;
+  /** Google rejected the stored sign-in — the user must reconnect. */
+  needsReauth?: boolean;
+  lastError?: string | null;
+}
+
+interface GoogleReview {
+  name: string;
+  author: string;
+  avatarUrl?: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+  updatedAt: string;
+  reply?: string | null;
+}
+
+/** Live snapshot from GET /api/settings/google — read from Google right now. */
+interface GoogleLive {
+  googleProfile: GoogleProfile;
+  locations: { name: string; title: string }[];
+  reviews: GoogleReview[];
+  rating: number | null;
+  reviewCount: number | null;
+  configured: boolean;
 }
 
 /** Provider key → display label (mirrors the payment gateway catalogue). */
@@ -192,9 +220,11 @@ export default function SettingsView() {
   const [photoUploading, setPhotoUploading] = useState(false);
 
   // Google Business Profile
-  const [googleBusy, setGoogleBusy] = useState<"" | "connect" | "sync" | "disconnect">("");
+  const [googleBusy, setGoogleBusy] = useState<"" | "connect" | "sync" | "disconnect" | "reply">("");
   const [googleOpen, setGoogleOpen] = useState(false);
   const [googleEmail, setGoogleEmail] = useState("");
+  const [gLive, setGLive] = useState<GoogleLive | null>(null);
+  const [gReply, setGReply] = useState<Record<string, string>>({});
 
   // Online payment gateways assigned by the platform owner (read-only for tenants)
   const [payGateways, setPayGateways] = useState<{ id: string; provider: string; label: string; mode: string; isDefault: boolean }[]>([]);
@@ -389,30 +419,109 @@ export default function SettingsView() {
     }
   };
 
-  // ─── Google Business Profile ─────────────────────────────────────────────
-  const googleAction = async (action: "connect" | "disconnect" | "sync", accountEmail?: string) => {
-    setGoogleBusy(action);
-    try {
-      const res = await api<{ googleProfile: GoogleProfile }>("/api/settings/google", {
-        method: "POST",
-        body: JSON.stringify({ action, accountEmail }),
-      });
+  // ─── Google Business Profile (live OAuth integration) ─────────────────────
+  const applyGoogle = (res: Partial<GoogleLive> & { googleProfile?: GoogleProfile }) => {
+    if (res.googleProfile) {
       const next = { ...form, googleProfile: res.googleProfile };
       setForm(next);
-      setSaved((s) => ({ ...s, googleProfile: res.googleProfile }));
+      setSaved((s) => ({ ...s, googleProfile: res.googleProfile ?? null }));
       if (data) setData({ ...data, property: { ...data.property, googleProfile: res.googleProfile } });
+    }
+    setGLive((prev) => ({
+      googleProfile: res.googleProfile ?? prev?.googleProfile ?? { connected: false },
+      locations: res.locations ?? prev?.locations ?? [],
+      reviews: res.reviews ?? prev?.reviews ?? [],
+      rating: res.rating ?? prev?.rating ?? null,
+      reviewCount: res.reviewCount ?? prev?.reviewCount ?? null,
+      configured: res.configured ?? prev?.configured ?? false,
+    }));
+  };
+
+  /** Pull the live listing state from Google (reviews, rating, location). */
+  const loadGoogle = useCallback(async () => {
+    try {
+      const d = await api<GoogleLive>("/api/settings/google");
+      applyGoogle(d);
+    } catch {
+      /* keep stale — the property tab still shows the persisted summary */
+    }
+  }, [form, data]);
+
+  // Live refresh: 60s poll while connected + instant push from the realtime bus.
+  useEffect(() => {
+    if (!form.googleProfile?.connected) return;
+    void loadGoogle();
+    const t = window.setInterval(() => { void loadGoogle(); }, 60000);
+    return () => window.clearInterval(t);
+  }, [form.googleProfile?.connected, form.googleProfile?.lastSyncedAt]);
+
+  useRealtime((event, payload) => {
+    if (event !== "google:update") return;
+    const d = (payload ?? {}) as { propertyId?: string } & Partial<GoogleLive>;
+    if (user && d.propertyId && d.propertyId !== user.propertyId) return;
+    if (d.googleProfile || d.reviews || d.locations) applyGoogle(d);
+    else void loadGoogle();
+  });
+
+  const googleAction = async (action: "connect" | "disconnect" | "sync" | "select-location", locationName?: string) => {
+    setGoogleBusy(action === "select-location" ? "sync" : action);
+    try {
+      const res = await api<Partial<GoogleLive> & { authUrl?: string; message?: string; configured?: boolean }>("/api/settings/google", {
+        method: "POST",
+        body: JSON.stringify({ action, locationName }),
+      });
       if (action === "connect") {
+        if (res.configured === false) {
+          toast({ title: "Google sign-in not configured", description: res.message, variant: "destructive" });
+          return;
+        }
+        if (!res.authUrl) {
+          toast({ title: "Could not start Google sign-in", description: "No authorisation URL was returned", variant: "destructive" });
+          return;
+        }
+        // Leave for Google's consent screen; the callback returns to "/" with ?gbp=…
+        window.location.assign(res.authUrl);
+        return;
+      }
+      applyGoogle(res);
+      const gp = res.googleProfile;
+      if (action === "sync" || action === "select-location") {
+        if (gp?.lastError) toast({ title: "Google sync failed", description: gp.lastError, variant: "destructive" });
+        else toast({ title: "Google profile synced", description: `${gp?.profileName ?? form.name} · ${res.reviewCount ?? 0} reviews · rating ${res.rating ?? "—"}` });
+      } else if (action === "disconnect") {
         setGoogleOpen(false);
-        toast({ title: "Google Business Profile connected", description: res.googleProfile.accountEmail });
-      } else if (action === "sync") {
-        toast({ title: "Profile synced", description: "Listing details pushed to Google" });
-      } else {
         toast({ title: "Google Business Profile disconnected" });
       }
-      // Staff Google-account links change on connect/disconnect — refresh the directory.
-      void load();
     } catch (e) {
       toast({ title: "Google action failed", description: e instanceof Error ? e.message : undefined, variant: "destructive" });
+    } finally {
+      setGoogleBusy("");
+    }
+  };
+
+  const submitReply = async (reviewName: string) => {
+    const comment = (gReply[reviewName] ?? "").trim();
+    setGoogleBusy("reply");
+    try {
+      await api("/api/settings/google/review", { method: "POST", body: JSON.stringify({ reviewName, comment }) });
+      setGReply((r) => ({ ...r, [reviewName]: "" }));
+      await loadGoogle();
+      toast({ title: "Reply published on Google" });
+    } catch (e) {
+      toast({ title: "Reply failed", description: e instanceof Error ? e.message : undefined, variant: "destructive" });
+    } finally {
+      setGoogleBusy("");
+    }
+  };
+
+  const deleteReply = async (reviewName: string) => {
+    setGoogleBusy("reply");
+    try {
+      await api("/api/settings/google/review", { method: "POST", body: JSON.stringify({ reviewName, comment: null }) });
+      await loadGoogle();
+      toast({ title: "Reply removed" });
+    } catch (e) {
+      toast({ title: "Could not remove reply", description: e instanceof Error ? e.message : undefined, variant: "destructive" });
     } finally {
       setGoogleBusy("");
     }
@@ -717,27 +826,41 @@ export default function SettingsView() {
                 </div>
               </div>
 
-              {/* Google Business Profile — connection card */}
+              {/* Google Business Profile — live connection card */}
               {isAdmin ? (
                 gp.connected ? (
-                  <div className="rounded-lg border border-ok/30 bg-ok/8 px-4 py-3 flex flex-wrap items-center gap-4">
+                  <div className={cn("rounded-lg border px-4 py-3 flex flex-wrap items-center gap-4", gp.needsReauth ? "border-warn/40 bg-warn/8" : "border-ok/30 bg-ok/8")}>
                     <div className="flex items-start gap-3 min-w-[220px] flex-1">
-                      <span className="h-9 w-9 rounded-full bg-ok/15 flex items-center justify-center shrink-0 mt-0.5">
-                        <CheckCircle2 className="h-5 w-5 text-ok" />
+                      <span className={cn("h-9 w-9 rounded-full flex items-center justify-center shrink-0 mt-0.5", gp.needsReauth ? "bg-warn/15" : "bg-ok/15")}>
+                        {gp.needsReauth ? <AlertTriangle className="h-5 w-5 text-warn" /> : <CheckCircle2 className="h-5 w-5 text-ok" />}
                       </span>
                       <div className="min-w-0">
-                        <p className="text-[13.5px] font-semibold text-ink leading-tight">Google Profile Connected</p>
+                        <p className="text-[13.5px] font-semibold text-ink leading-tight">
+                          {gp.needsReauth ? "Google sign-in expired — reconnect" : "Google Profile Connected"}
+                        </p>
                         <p className="text-[11.5px] text-muted-ink mt-0.5 truncate">Business Profile: {gp.profileName || form.name}</p>
-                        <p className="text-[11.5px] text-muted-ink truncate">Connected as: {gp.accountEmail}</p>
+                        <p className="text-[11.5px] text-muted-ink truncate flex flex-wrap items-center gap-x-2">
+                          <span>{gp.accountEmail}</span>
+                          {gLive && (
+                            <span className="inline-flex items-center gap-1 text-ink font-medium">
+                              <Star className="h-3 w-3 text-brass fill-brass" />
+                              {gLive.rating != null ? gLive.rating.toFixed(1) : "—"}
+                              <span className="text-muted-ink font-normal">· {gLive.reviewCount ?? 0} reviews</span>
+                            </span>
+                          )}
+                        </p>
+                        {gp.needsReauth && gp.lastError && (
+                          <p className="text-[11px] text-warn mt-0.5">{gp.lastError}</p>
+                        )}
                       </div>
                     </div>
                     <button
                       type="button"
-                      className="btn-outline h-9 bg-panel gap-2"
+                      className={cn("h-9 bg-panel gap-2", gp.needsReauth ? "btn-pine" : "btn-outline")}
                       onClick={() => setGoogleOpen(true)}
                       disabled={googleBusy !== ""}
                     >
-                      <GoogleG className="h-4 w-4" /> Manage Google Profile
+                      <GoogleG className="h-4 w-4" /> {gp.needsReauth ? "Reconnect" : "Manage Google Profile"}
                     </button>
                     <div className="flex items-center gap-2">
                       <div className="text-right leading-tight">
@@ -764,11 +887,11 @@ export default function SettingsView() {
                       </span>
                       <div>
                         <p className="text-[13.5px] font-semibold text-ink leading-tight">Google Business Profile</p>
-                        <p className="text-[11.5px] text-muted-ink mt-0.5">Connect to keep your listing fresh on Google Search &amp; Maps.</p>
+                        <p className="text-[11.5px] text-muted-ink mt-0.5">Sign in with Google to see reviews &amp; rating live and reply from here.</p>
                       </div>
                     </div>
-                    <button type="button" className="btn-pine h-9" onClick={() => { setGoogleEmail(form.email); setGoogleOpen(true); }} disabled={googleBusy !== ""}>
-                      Connect
+                    <button type="button" className="btn-pine h-9 gap-2" onClick={() => { setGoogleOpen(true); void loadGoogle(); }} disabled={googleBusy !== ""}>
+                      <GoogleG className="h-4 w-4" /> Connect
                     </button>
                   </div>
                 )
@@ -1332,60 +1455,153 @@ export default function SettingsView() {
         </div>
       )}
 
-      {/* ── Google connect / manage dialog ─────────────────────────────── */}
+      {/* ── Google connect / manage dialog (live) ─────────────────────── */}
       <Dialog open={googleOpen} onOpenChange={setGoogleOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg max-h-[88vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <GoogleG className="h-4 w-4" /> Google Business Profile
             </DialogTitle>
             <DialogDescription>
               {gp.connected
-                ? "Your listing stays fresh on Google Search & Maps. Sync pushes name, category, photo and contact details."
-                : "Connect your Google account to keep the hotel's listing synced with Search & Maps."}
+                ? "Reviews, rating and listing details are read live from Google. Replies you write here are published on your listing immediately."
+                : "Sign in with the Google account that manages your hotel's Business Profile. Velurex can then read reviews and post replies on its behalf."}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3 py-2">
-            <div>
-              <label className="field-label">Google account email</label>
-              <input
-                className="field"
-                type="email"
-                value={googleEmail}
-                disabled={gp.connected}
-                onChange={(e) => setGoogleEmail(e.target.value)}
-                placeholder="owner@royalgrand.in"
-              />
-            </div>
-            {gp.connected && (
-              <div className="rounded-md border border-ok/30 bg-ok/8 px-3 py-2.5 text-[12px] space-y-1">
-                <p className="flex items-center gap-1.5 text-ok font-medium"><CheckCircle2 className="h-3.5 w-3.5" /> Connected</p>
-                <p className="text-muted-ink">Business Profile: {gp.profileName || form.name}</p>
-                <p className="text-muted-ink">Last synced: {gp.lastSyncedAt ? fmtDateTime(gp.lastSyncedAt) : "—"}</p>
+          <div className="grid gap-3 py-1">
+            {gLive && gLive.configured === false && (
+              <div className="rounded-md border border-warn/40 bg-warn/8 px-3 py-2.5 text-[12px] text-ink flex gap-2">
+                <AlertTriangle className="h-4 w-4 text-warn shrink-0 mt-0.5" />
+                <span>Google sign-in is not configured on this deployment yet — the platform owner must add the Google OAuth credentials (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET) as server secrets.</span>
+              </div>
+            )}
+
+            {gp.connected && gp.needsReauth && (
+              <div className="rounded-md border border-warn/40 bg-warn/8 px-3 py-2.5 text-[12px] text-ink flex gap-2">
+                <AlertTriangle className="h-4 w-4 text-warn shrink-0 mt-0.5" />
+                <span>Google no longer accepts the stored sign-in{gp.lastError ? ` — ${gp.lastError}` : ""}. Reconnect to keep reviews live.</span>
+              </div>
+            )}
+
+            {gp.connected ? (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-md border border-ok/30 bg-ok/8 px-3 py-2.5">
+                    <p className="text-[10px] uppercase tracking-wider text-muted-ink">Rating</p>
+                    <p className="text-[20px] font-semibold text-ink leading-tight flex items-center gap-1.5">
+                      {gLive?.rating != null ? gLive.rating.toFixed(1) : (gp.rating != null ? gp.rating.toFixed(1) : "—")}
+                      <Star className="h-4 w-4 text-brass fill-brass" />
+                    </p>
+                  </div>
+                  <div className="rounded-md border border-line bg-plaster/40 px-3 py-2.5">
+                    <p className="text-[10px] uppercase tracking-wider text-muted-ink">Reviews</p>
+                    <p className="text-[20px] font-semibold text-ink leading-tight">{gLive?.reviewCount ?? gp.reviewCount ?? "—"}</p>
+                  </div>
+                </div>
+                <div className="text-[12px] text-muted-ink space-y-1">
+                  <p className="truncate"><span className="text-ink font-medium">{gp.profileName || form.name}</span></p>
+                  <p className="truncate">Signed in as <span className="text-ink">{gp.accountEmail}</span></p>
+                  <p>Last synced {gp.lastSyncedAt ? fmtDateTime(gp.lastSyncedAt) : "—"}</p>
+                </div>
+
+                {(gLive?.locations.length ?? 0) > 1 && (
+                  <div>
+                    <label className="field-label">Business Profile listing</label>
+                    <Select
+                      value={gp.locationName || ""}
+                      onValueChange={(v) => { if (v && v !== gp.locationName) void googleAction("select-location", v); }}
+                      disabled={googleBusy !== ""}
+                    >
+                      <SelectTrigger className="w-full"><SelectValue placeholder="Choose listing" /></SelectTrigger>
+                      <SelectContent>
+                        {(gLive?.locations ?? []).map((l) => (
+                          <SelectItem key={l.name} value={l.name}>{l.title}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
+                <div className="border-t border-line pt-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-[12.5px] font-semibold text-ink">Latest reviews</p>
+                    <span className="text-[10.5px] uppercase tracking-wider text-muted-ink flex items-center gap-1.5">
+                      <span className="h-1.5 w-1.5 rounded-full bg-ok live-ping" /> Live · every 60s
+                    </span>
+                  </div>
+                  <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                    {(gLive?.reviews.length ?? 0) === 0 ? (
+                      <p className="text-[12px] text-muted-ink">No reviews on this listing yet.</p>
+                    ) : (
+                      gLive!.reviews.map((r) => (
+                        <div key={r.name} className="rounded-md border border-line bg-panel px-3 py-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[12px] font-medium text-ink truncate">{r.author}</span>
+                            <span className="text-brass text-[11px] tracking-tight shrink-0" aria-label={`${r.rating} out of 5`}>{"★".repeat(r.rating)}{"☆".repeat(Math.max(0, 5 - r.rating))}</span>
+                            <span className="ml-auto text-[10.5px] text-muted-ink shrink-0">{r.updatedAt ? fmtDate(r.updatedAt) : ""}</span>
+                          </div>
+                          {r.comment && <p className="text-[12px] text-ink/90 mt-1 line-clamp-4">{r.comment}</p>}
+                          {r.reply && (
+                            <p className="text-[11.5px] text-muted-ink mt-1.5 border-l-2 border-brass/50 pl-2">
+                              <span className="text-ink font-medium">Your reply: </span>{r.reply}
+                              <button
+                                type="button"
+                                className="ml-2 text-danger hover:underline disabled:opacity-50"
+                                onClick={() => deleteReply(r.name)}
+                                disabled={googleBusy !== ""}
+                                aria-label="Delete reply"
+                              ><Trash2 className="h-3 w-3 inline" /></button>
+                            </p>
+                          )}
+                          <div className="flex items-center gap-2 mt-2">
+                            <input
+                              className="field h-8 text-[12px]"
+                              placeholder={r.reply ? "Update reply…" : "Write a public reply…"}
+                              value={gReply[r.name] ?? ""}
+                              onChange={(e) => setGReply((x) => ({ ...x, [r.name]: e.target.value }))}
+                              onKeyDown={(e) => { if (e.key === "Enter" && (gReply[r.name] ?? "").trim().length >= 2) void submitReply(r.name); }}
+                              disabled={googleBusy !== ""}
+                            />
+                            <button
+                              type="button"
+                              className="btn-pine h-8 w-8 p-0 shrink-0"
+                              onClick={() => submitReply(r.name)}
+                              disabled={googleBusy !== "" || (gReply[r.name] ?? "").trim().length < 2}
+                              aria-label={r.reply ? "Update reply" : "Send reply"}
+                            >
+                              {googleBusy === "reply" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="rounded-md border border-line bg-plaster/40 px-3 py-3 text-[12px] text-muted-ink">
+                You will be sent to Google's secure sign-in page (HTTPS, OAuth 2.0 with PKCE). Only the
+                <span className="text-ink"> Business Profile</span> scope is requested — never Gmail, Drive or any other Google data. Access tokens are encrypted before they are stored.
               </div>
             )}
           </div>
           <DialogFooter className="gap-2">
             {gp.connected && (
-              <button
-                className="btn-danger mr-auto"
-                onClick={() => googleAction("disconnect")}
-                disabled={googleBusy !== ""}
-              >
+              <button className="btn-danger mr-auto" onClick={() => googleAction("disconnect")} disabled={googleBusy !== ""}>
                 {googleBusy === "disconnect" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unlink className="h-4 w-4" />}
                 Disconnect
               </button>
             )}
             <button className="btn-outline" onClick={() => setGoogleOpen(false)} disabled={googleBusy !== ""}>Close</button>
             {gp.connected ? (
-              <button className="btn-pine" onClick={() => googleAction("sync")} disabled={googleBusy !== ""}>
-                {googleBusy === "sync" ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                Sync now
+              <button className="btn-pine" onClick={() => googleAction(gp.needsReauth ? "connect" : "sync")} disabled={googleBusy !== ""}>
+                {googleBusy === "sync" ? <Loader2 className="h-4 w-4 animate-spin" /> : gp.needsReauth ? <GoogleG className="h-4 w-4" /> : <RefreshCw className="h-4 w-4" />}
+                {gp.needsReauth ? "Reconnect with Google" : "Sync now"}
               </button>
             ) : (
-              <button className="btn-pine" onClick={() => googleAction("connect", googleEmail)} disabled={googleBusy !== ""}>
+              <button className="btn-pine gap-2" onClick={() => googleAction("connect")} disabled={googleBusy !== ""}>
                 {googleBusy === "connect" ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleG className="h-4 w-4" />}
-                Connect
+                Continue with Google
               </button>
             )}
           </DialogFooter>

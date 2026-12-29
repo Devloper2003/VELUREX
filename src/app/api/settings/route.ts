@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/business";
+import { parseProfile, publicProfile } from "@/lib/google-bp";
 
 function round2(n: number) {
   return Math.round(n * 100) / 100;
@@ -27,10 +28,8 @@ function propertyPayload(p: {
   rateIncreasePercent: number;
   businessDate: Date;
 }) {
-  let google: { connected: boolean; accountEmail?: string; profileName?: string; lastSyncedAt?: string | null } = { connected: false };
-  try {
-    if (p.googleProfile) google = { connected: false, ...JSON.parse(p.googleProfile) };
-  } catch { /* corrupt JSON → treat as disconnected */ }
+  // Client-safe Google profile — the encrypted OAuth tokens never leave the server.
+  const google = publicProfile(parseProfile(p.googleProfile));
   return {
     id: p.id,
     name: p.name,
