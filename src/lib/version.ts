@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.14.0";
+export const APP_VERSION = "2.14.1";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Solid Ground";
+export const APP_RELEASE_CODENAME = "Fresh Shell";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,15 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.14.1",
+    date: "2026-12-29",
+    codename: "Fresh Shell",
+    highlights: [
+      "Fixed: installed PWAs and returning browsers never received new releases — the service worker served the app shell cache-first and its cache name had not been bumped since v2.13.0, so the browser saw an unchanged sw.js and kept everyone frozen on the old shell (this masked the v2.14.0 fixes on real devices). Navigations are now network-first (offline still served from cache) and the cache name is bumped per release — plus a reminder comment in sw.js so it never silently rots again",
+      "Deploy hardening: wrangler.jsonc now declares Observability traces + issues explicitly so dashboard debugging settings survive every deploy",
+    ],
+  },
   {
     version: "2.14.0",
     date: "2026-12-29",

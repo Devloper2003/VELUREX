@@ -1,5 +1,9 @@
 /* Velurex HMS — offline-first service worker */
-const CACHE = "velurex-v2.13.0";
+// Bump on EVERY release — the cache name is the update mechanism: an
+// unchanged sw.js means the browser never installs a new SW and users stay
+// frozen on the previous app shell forever (that shipped as v2.13.0 and was
+// only fixed in v2.14.1).
+const CACHE = "velurex-v2.14.1";
 const SHELL = ["/", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -134,6 +138,23 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Navigations (the HTML app shell): NETWORK-FIRST so a newly deployed
+  // release is picked up on the very next open — the previous cache-first
+  // strategy kept users on a stale shell until they manually cleared site
+  // data. Offline still works: the cached page is the fallback.
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
+          return res;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || caches.match("/")))
+    );
+    return;
+  }
+
   // API reads: network-first, fall back to cached response when offline.
   if (url.pathname.startsWith("/api/")) {
     event.respondWith(
@@ -157,7 +178,10 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static assets / pages: cache-first with background refresh.
+  // Static assets (JS/CSS chunks, icons, images): cache-first — filenames are
+  // content-hashed per build, so a new release always brings new URLs that are
+  // fetched from the network on first use. Old hashed entries become dead
+  // weight only; the version bump above purges them on activation.
   event.respondWith(
     caches.match(request).then((cached) => {
       const network = fetch(request)

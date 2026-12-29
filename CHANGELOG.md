@@ -12,6 +12,15 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.14.1] — 2026-12-29 · Fresh Shell
+
+### Fixed — returning browsers/PWAs never received new releases (this masked the v2.14.0 fixes on real devices)
+- **Root cause:** the service worker served **every page and static asset cache-first**, and its cache name (`velurex-v2.13.0`) had not been bumped since v2.13.0 — three releases shipped without touching it. The browser's SW update check compares `/sw.js` bytes: unchanged file → no new SW installed → the old shell (old JS chunks, old upload code, old everything) kept being served from cache forever. Deployed v2.14.0 fixes were therefore invisible on devices that had used the app before, even though `GET /api/health` reported the new version.
+- **Fix:** navigation requests are now **network-first** (a fresh shell on every online open; the cached page remains the offline fallback — offline-first intent preserved), and the cache name is bumped to `velurex-v2.14.1`, which purges the stale shell and old chunks on activation. A comment in `sw.js` now reminds every release to bump the name.
+- **Deploy hardening:** `wrangler.jsonc` declares Observability `traces` + `issues` explicitly — dashboard-set debugging flags no longer get silently reset by `wrangler deploy`.
+
+---
+
 ## [2.14.0] — 2026-12-29 · Solid Ground
 
 ### Fixed — every save answered "Hard-refresh the app (Ctrl/Cmd + Shift + R)"
