@@ -148,7 +148,11 @@ export default function WhatsAppConnectPanel({ isAdmin }: { isAdmin: boolean }) 
           body: JSON.stringify({ action: "verify" }),
         });
         if (r.ok) {
-          toast({ title: "WhatsApp connected 🎉", description: r.message || "Meta verified your credentials. Your hotel number is now live." });
+          toast({
+            title: (r as { isTestNumber?: boolean }).isTestNumber ? "WhatsApp connected — TEST number" : "WhatsApp connected 🎉",
+            description: r.message || "Meta verified your credentials.",
+            duration: (r as { isTestNumber?: boolean }).isTestNumber ? 14000 : undefined,
+          });
         } else {
           toast({ title: "Connection test failed", description: r.message || "Check your credentials and try again.", variant: "destructive" });
         }
@@ -183,13 +187,22 @@ export default function WhatsAppConnectPanel({ isAdmin }: { isAdmin: boolean }) 
     }
     setBusy("testMsg");
     try {
-      const r = await api<{ ok: boolean; status: string; error: string; hint: string }>("/api/whatsapp/config/test-message", {
+      const r = await api<{
+        ok: boolean; status: string; delivery?: string; error: string; hint: string;
+        sender?: { phone: string; name: string; isTestNumber: boolean } | null;
+      }>("/api/whatsapp/config/test-message", {
         method: "POST",
         body: JSON.stringify({ phone: testPhone }),
       });
-      if (r.status === "sent") toast({ title: "Test message sent", description: `Delivered to ${testPhone} via your WhatsApp number.` });
-      else if (r.status === "mock") toast({ title: "Simulated (mock) message", description: "No live credentials yet — run Verify to go live first." });
-      else toast({ title: "Send failed", description: r.error || r.hint || "Meta rejected the message — check the token and phone number.", variant: "destructive" });
+      if (r.ok) {
+        toast({ title: "Test message delivered ✓", description: r.hint });
+      } else if (r.status === "mock") {
+        toast({ title: "Simulated (mock) message", description: r.hint });
+      } else {
+        // Accepted-but-not-arrived is the common case with Meta's test number —
+        // keep it on screen long enough to read the steps.
+        toast({ title: r.sender?.isTestNumber ? "Not delivered — test number limitation" : "Test message did not arrive", description: r.hint, variant: "destructive", duration: 14000 });
+      }
     } catch (e) {
       toast({ title: "Send failed", description: e instanceof Error ? e.message : "", variant: "destructive" });
     } finally {
@@ -432,7 +445,8 @@ export default function WhatsAppConnectPanel({ isAdmin }: { isAdmin: boolean }) 
               {busy === "testMsg" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Send test message
             </Button>
             <p className="text-[11.5px] text-muted-ink sm:ml-2">
-              Delivers a real WhatsApp text to prove the pipeline end-to-end; simulated and logged when not yet live.
+              Sends a real WhatsApp and then asks Meta for its delivery status — the result is only “delivered” when it actually reached the handset.
+              {resp?.config?.status === "connected" ? " If Meta’s TEST number is connected, add the recipient under Meta App Dashboard → WhatsApp → API Setup → “To” (manage phone number list) first." : ""}
             </p>
           </div>
         </div>

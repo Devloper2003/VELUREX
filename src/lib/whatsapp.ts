@@ -93,6 +93,144 @@ export async function sendViaCloudApi(
   }
 }
 
+// ── Delivery truth + sender-number facts ──────────────────────────────────
+// Meta answers "200 OK" with a message id as soon as it ACCEPTS a message —
+// it says nothing about delivery. With Meta's free TEST number the message is
+// only delivered to recipient numbers that are listed (and verified) under
+// WhatsApp → API Setup → "To"; to anyone else Meta accepts and silently drops
+// it. So every test send asks Meta for the real status of that message id.
+
+export type WaDelivery = "delivered" | "sent" | "read" | "failed" | "unknown";
+
+export interface WaMessageStatus {
+  delivery: WaDelivery;
+  /** Meta's own error (code + message) when the message failed. */
+  error?: { code?: number; title?: string; message?: string };
+}
+
+export interface WaPhoneNumberMeta {
+  displayPhone: string;
+  verifiedName: string;
+  qualityRating: string;
+  /** NOT_VERIFIED = Meta's test number (only delivers to verified recipients). */
+  codeVerificationStatus: string;
+  isTestNumber: boolean;
+}
+
+async function graphGet(creds: WhatsAppCreds, path: string): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
+  try {
+    const res = await fetch(`https://graph.facebook.com/v18.0/${path}`, {
+      headers: { Authorization: `Bearer ${creds.accessToken}` },
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store",
+    });
+    return { ok: res.ok, status: res.status, data: (await res.json().catch(() => ({}))) as Record<string, unknown> };
+  } catch {
+    return { ok: false, status: 0, data: {} };
+  }
+}
+
+/** What Meta knows right now about one sent message (by provider message id). */
+export async function getWhatsAppMessageStatus(creds: WhatsAppCreds, messageId: string): Promise<WaMessageStatus> {
+  const r = await graphGet(creds, messageId);
+  if (!r.ok) return { delivery: "unknown" };
+  const statuses = (Array.isArray(r.data.statuses) ? r.data.statuses : []) as {
+    status?: string;
+    error?: { code?: number; title?: string; message?: string };
+  }[];
+  if (statuses.length === 0) return { delivery: "unknown" };
+  // The newest status entry is the current state (failed > read > delivered > sent).
+  const order: WaDelivery[] = ["failed", "read", "delivered", "sent", "unknown"];
+  let delivery: WaDelivery = "unknown";
+  let error: WaMessageStatus["error"];
+  for (const st of statuses) {
+    const d = (st.status ?? "unknown") as WaDelivery;
+    if (order.indexOf(d) < order.indexOf(delivery)) delivery = d;
+    if (d === "failed") error = st.error;
+  }
+  return { delivery, error };
+}
+
+/**
+ * Poll Meta briefly for the real delivery result. Acceptance alone is not
+ * proof: an unlisted recipient on a test number stays "sent" (or nothing).
+ */
+export async function confirmWhatsAppDelivery(
+  creds: WhatsAppCreds,
+  messageId: string,
+  opts: { attempts?: number; delayMs?: number } = {},
+): Promise<WaMessageStatus> {
+  const attempts = opts.attempts ?? 4;
+  const delayMs = opts.delayMs ?? 1200;
+  let last: WaMessageStatus = { delivery: "unknown" };
+  for (let i = 0; i < attempts; i++) {
+    last = await getWhatsAppMessageStatus(creds, messageId);
+    if (last.delivery === "delivered" || last.delivery === "read" || last.delivery === "failed") return last;
+    await new Promise((r) => setTimeout(r, delayMs));
+  }
+  return last;
+}
+
+/** Send an approved template message — the only route outside the 24h window. */
+export async function sendWhatsAppTemplate(
+  creds: WhatsAppCreds,
+  toPhone: string,
+  name: string,
+  params: string[],
+  language = "en_US",
+): Promise<{ status: "sent" | "failed"; providerId: string; error: string; body: string }> {
+  try {
+    const res = await fetch(`https://graph.facebook.com/v18.0/${creds.phoneNumberId}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${creds.accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        to: toPhone.replace(/\s|\+/g, ""),
+        type: "template",
+        template: {
+          name,
+          language: { code: language },
+          components: [{ type: "body", parameters: params.map((t) => ({ type: "text", text: t })) }],
+        },
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      messages?: { id?: string }[];
+      error?: { message?: string; code?: number; error_data?: { details?: string } };
+    };
+    if (res.ok) return { status: "sent", providerId: data.messages?.[0]?.id ?? "", error: "", body: `[Template ${name}] ${params.join(" ")}` };
+    return { status: "failed", providerId: "", error: explainWaError(res.status, data.error?.code, data.error?.error_data?.details || data.error?.message), body: "" };
+  } catch (e) {
+    return { status: "failed", providerId: "", error: e instanceof Error ? `Template send failed: ${e.message}` : "Template send failed", body: "" };
+  }
+}
+
+/** Sender-number facts — tells a Meta TEST number from a real business line. */
+export async function getWhatsAppPhoneNumberMeta(creds: WhatsAppCreds): Promise<WaPhoneNumberMeta | null> {
+  const r = await graphGet(creds, creds.phoneNumberId);
+  if (!r.ok) return null;
+  const status = String(r.data.code_verification_status ?? "");
+  return {
+    displayPhone: String(r.data.display_phone_number ?? ""),
+    verifiedName: String(r.data.verified_name ?? ""),
+    qualityRating: String(r.data.quality_rating ?? ""),
+    codeVerificationStatus: status,
+    isTestNumber: status === "NOT_VERIFIED",
+  };
+}
+
+/** The human next-step when a message was accepted but did not arrive. */
+export function explainMissingDelivery(sender: WaPhoneNumberMeta | null): string {
+  const from = sender?.displayPhone ? ` from ${sender.displayPhone}` : "";
+  if (!sender || sender.isTestNumber) {
+    return `Meta accepted the message${from} but did not deliver it. ${
+      sender?.displayPhone ?? "This"
+    } is Meta's TEST number: it only delivers to numbers on your app's recipient list. Open Meta App Dashboard → WhatsApp → API Setup → "To" → Manage phone number list → add ${"{your number}"} and verify the SMS code, then send again.`;
+  }
+  return `Meta accepted the message${from} but has not confirmed delivery. Make sure the recipient number is on WhatsApp; for a business-initiated text outside the 24h window use an approved template.`;
+}
+
 /** Translate Meta's raw error codes into the exact next step for the hotel. */
 export function explainWaError(httpStatus: number, code?: number, detail?: string): string {
   const base = detail || `Meta API responded with HTTP ${httpStatus}${code ? ` (code ${code})` : ""}.`;

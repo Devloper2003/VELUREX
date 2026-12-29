@@ -12,6 +12,16 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.13.1] — 2026-12-29 · Delivery Proof
+
+### Fixed — WhatsApp test message "sent" but never arrives
+- **Root cause:** Meta answers `200 + message id` as soon as a message is *accepted*; the old test reported "Delivered" on that alone. Meta's free **test number** only delivers to recipient numbers listed (and verified) under *WhatsApp → API Setup → "To"* — to anyone else it accepts the message and silently drops it.
+- **Delivery check:** the test send now asks Meta for the message's real status (`GET /{message id}` — sent / delivered / read / failed) and reports success only on delivered/read. If it did not arrive, the toast explains why and what to do.
+- **Test-number detection:** the Verify step reads `code_verification_status`; a `NOT_VERIFIED` line is labelled "TEST number" with the recipient-list instruction instead of "the hotel's WhatsApp number is live".
+- **Template fallback:** a business-initiated free text outside the 24h window (error 131047) is re-sent as the approved `hello_world` template.
+
+---
+
 ## [2.13.0] — 2026-12-29 · Open Lotus
 
 ### Added — launch animation on every open (all devices)

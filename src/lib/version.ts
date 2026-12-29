@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.13.0";
+export const APP_VERSION = "2.13.1";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Open Lotus";
+export const APP_RELEASE_CODENAME = "Delivery Proof";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,16 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.13.1",
+    date: "2026-12-29",
+    codename: "Delivery Proof",
+    highlights: [
+      "WhatsApp test message now tells the truth — Meta saying OK is not the same as delivered, so after every send Velurex asks Meta for the real delivery status of that message and reports success only when it actually reached the handset",
+      "Meta TEST numbers explained — if the connected line is Meta's free test number (verified as NOT_VERIFIED) the Verify step says so, and a test that did not arrive shows the exact fix: Meta App Dashboard → WhatsApp → API Setup → To → manage phone number list → add your number and verify the code",
+      "Template fallback — when Meta refuses a business-initiated text outside the 24h window the test re-sends as the approved hello_world template",
+    ],
+  },
   {
     version: "2.13.0",
     date: "2026-12-29",

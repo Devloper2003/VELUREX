@@ -104,23 +104,31 @@ export async function PUT(req: NextRequest) {
 }
 
 /** Live check against Meta Graph API — verifies the token can see the phone number. */
-async function verifyWithMeta(phoneNumberId: string, token: string): Promise<{ ok: boolean; message: string }> {
+async function verifyWithMeta(phoneNumberId: string, token: string): Promise<{ ok: boolean; message: string; isTestNumber?: boolean }> {
   const redact = (msg: string) => (token ? msg.split(token).join("[redacted]") : msg);
   try {
     const res = await fetch(
-      `https://graph.facebook.com/v18.0/${phoneNumberId}?fields=id,display_phone_number,verified_name&access_token=${encodeURIComponent(token)}`,
+      `https://graph.facebook.com/v18.0/${phoneNumberId}?fields=id,display_phone_number,verified_name,code_verification_status&access_token=${encodeURIComponent(token)}`,
       { signal: AbortSignal.timeout(8000) }
     );
     const data = (await res.json().catch(() => ({}))) as {
       id?: string;
       display_phone_number?: string;
       verified_name?: string;
+      code_verification_status?: string;
       error?: { message?: string; code?: number; error_data?: { details?: string } };
     };
     if (res.ok && data.id) {
+      const who = `${data.display_phone_number ? ` for +${data.display_phone_number}` : ""}${data.verified_name ? ` (${data.verified_name})` : ""}`;
+      // NOT_VERIFIED = Meta's free TEST number: the token works, but it only
+      // delivers to numbers listed under WhatsApp → API Setup → "To".
+      const testNumber = data.code_verification_status === "NOT_VERIFIED";
       return {
         ok: true,
-        message: `Meta verified the connection${data.display_phone_number ? ` for +${data.display_phone_number}` : ""}${data.verified_name ? ` (${data.verified_name})` : ""} — the hotel's WhatsApp number is live.`,
+        isTestNumber: testNumber,
+        message: testNumber
+          ? `Meta verified the token${who}. This is Meta's TEST number — it only delivers to numbers added under WhatsApp → API Setup → "To" (manage phone number list). Add your number there, then send the test message.`
+          : `Meta verified the connection${who} — the hotel's WhatsApp number is live.`,
       };
     }
     const { explainWaError } = await import("@/lib/whatsapp");
