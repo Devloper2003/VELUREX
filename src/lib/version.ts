@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.13.2";
+export const APP_VERSION = "2.14.0";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Steady Send";
+export const APP_RELEASE_CODENAME = "Solid Ground";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,15 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.14.0",
+    date: "2026-12-29",
+    codename: "Solid Ground",
+    highlights: [
+      "Fixed: every hotel-side write on the Cloudflare deployment — new reservations, edits, check-in/out, group actions, promo redemptions — died with the “hard-refresh” 500. Root cause: Prisma plans writes with include / updateMany / $transaction as implicit transactions, and the Neon HTTP driver adapter rejects all transactions. A wrapper adapter (src/lib/prisma-neon-http-tx.ts) now runs those statements sequentially over the same stateless transport — writes work everywhere again",
+      "Fixed: photo uploads in Settings (property photo), Guests (profile photo) and Maintenance (ticket photos) always failed — those views posted FormData to /api/upload, an endpoint that does not exist. They now compress in-browser and use the real JSON asset endpoint /api/uploads (shared helper src/lib/upload-client.ts), and Settings accepts /api/uploads/… URLs",
+    ],
+  },
   {
     version: "2.13.2",
     date: "2026-12-29",

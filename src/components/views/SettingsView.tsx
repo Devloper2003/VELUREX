@@ -24,7 +24,7 @@ import {
   IndianRupee, Wallet, ArrowUpRight, ArrowDownRight, ConciergeBell, UtensilsCrossed,
   Sparkles, CalendarDays, ReceiptIndianRupee,
 } from "lucide-react";
-import { getStoredToken } from "@/lib/store";
+import { uploadImageFile } from "@/lib/upload-client";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -391,20 +391,11 @@ export default function SettingsView() {
     }
     setPhotoUploading(true);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const token = getStoredToken();
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        body: fd,
-      });
-      const d = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
-      if (!res.ok || !d.url) throw new Error(d.error || `Upload failed (${res.status})`);
+      const url = await uploadImageFile(file);
       // Persist immediately so the new photo survives navigation.
       const put = await api<{ property: PropertyConfig }>("/api/settings", {
         method: "PUT",
-        body: JSON.stringify({ photoUrl: d.url }),
+        body: JSON.stringify({ photoUrl: url }),
       });
       const next = { ...form, ...put.property };
       setForm(next);

@@ -1,12 +1,23 @@
 import { PrismaClient } from '@prisma/client'
-import { PrismaNeonHTTP } from '@prisma/adapter-neon'
+import { PrismaNeonHTXTx } from '@/lib/prisma-neon-http-tx'
+import { neonConfig } from '@neondatabase/serverless'
 import '@/lib/env'
+
+// DEV-ONLY (no effect in production): point Neon's HTTP driver at a local
+// /sql proxy so `wrangler dev` can run against a local PostgreSQL.
+if (process.env.LOCAL_NEON_PROXY_URL) {
+  neonConfig.fetchEndpoint = () => process.env.LOCAL_NEON_PROXY_URL as string
+}
 
 /**
  * Runtime-adaptive Prisma client.
  *
  * - Cloudflare Workers (OpenNext): talks to Neon over stateless HTTP
- *   (`PrismaNeonHTTP`) — the only transport that works inside workerd.
+ *   (`PrismaNeonHTXTx`) — the only transport that works inside workerd.
+ *   The wrapper adds sequential $transaction support over the stock
+ *   `PrismaNeonHTTP` adapter (see src/lib/prisma-neon-http-tx.ts for why
+ *   that is required — without it every write with `include`, every
+ *   `updateMany` and every `$transaction` crashes the Worker).
  * - Node runtimes (Vercel, Docker, VPS, local dev): standard client with a
  *   direct DATABASE_URL.
  *
@@ -36,7 +47,7 @@ function createClient(): PrismaClient {
   if (isWorkers) {
     return new PrismaClient({
       log: ['error', 'warn'],
-      adapter: new PrismaNeonHTTP(databaseUrl),
+      adapter: new PrismaNeonHTXTx(databaseUrl),
     });
   }
 

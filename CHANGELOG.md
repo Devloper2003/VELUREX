@@ -12,6 +12,19 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.14.0] — 2026-12-29 · Solid Ground
+
+### Fixed — every save answered "Hard-refresh the app (Ctrl/Cmd + Shift + R)"
+- **Root cause (reproduced on the Workers runtime):** the Neon **HTTP** driver adapter (`PrismaNeonHTTP` — the only Neon transport that works inside workerd) rejects *all* transactions with `Error: Transactions are not supported in HTTP mode`. Prisma's WASM query compiler plans many everyday writes as **implicit transactions** — not just explicit `db.$transaction(...)`: every `create`/`update`/`delete` with `include`, every `updateMany`/`deleteMany`, and of course every explicit transaction. On the live deployment each such statement crashed the Worker with an opaque non-JSON 500, which the client surfaced as the "hard-refresh" toast. That is why creating a reservation, editing it, checking in/out, group actions, promo redemptions, rate overrides — virtually anything that wrote — failed.
+- **Fix:** `src/lib/prisma-neon-http-tx.ts` wraps the stock adapter so `startTransaction()` returns a sequential "transaction" — each statement runs immediately over the same stateless endpoint and `commit`/`rollback` are no-ops. Single statements stay atomic (Postgres auto-commits each one), guarded claim patterns (`updateMany({ where: { id, status: "active" } … })` — hold redemptions, oversale guards) remain race-safe because the guard lives inside the statement, and reads mid-transaction still work. Cross-statement all-or-nothing is the documented trade-off of the stateless transport; the alternative transports (Neon WebSocket pooling) break on workerd's cross-request I/O rules, and Hyperdrive would force every deploy to change. `db.ts` now installs the wrapper on Workers only — Node runtimes are untouched.
+- **Verified on a local workerd reproduction of the production stack** (OpenNext build + wrangler dev + Neon-protocol proxy + Postgres): reservation create/edit, room assignment, check-in (`$transaction`), image upload + fetch, storefront photo patch, guarded `updateMany` claims — all 200/201.
+
+### Fixed — photo uploads never worked in Settings, Guests and Maintenance
+- **Root cause:** those three views POSTed `FormData` to **`/api/upload`** — an endpoint that does not exist (the real asset API is `POST /api/uploads`, JSON `{ mime, dataBase64 }`). Every attempt got the 404 "Server action not found" HTML → the same hard-refresh toast, and Settings additionally rejected the resulting URL prefix.
+- **Fix:** new shared helper `src/lib/upload-client.ts` (in-browser compression to ≤512px JPEG + `POST /api/uploads`) now backs Settings (property photo), Guests (guest photo) and Maintenance (ticket photos); `PUT /api/settings` accepts `/api/uploads/…` photo URLs (the `/uploads/` legacy prefix still passes).
+
+---
+
 ## [2.13.2] — 2026-12-29 · Steady Send
 
 ### Fixed — "Send custom message" → Request failed (500)

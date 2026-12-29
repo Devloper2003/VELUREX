@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { getStoredToken } from "@/lib/store";
+import { uploadImageFile } from "@/lib/upload-client";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -117,17 +117,8 @@ export default function MaintenanceView() {
     setPreview(URL.createObjectURL(file));
     setUploading(true);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const token = getStoredToken();
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        body: fd,
-      });
-      const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
-      if (!res.ok || !data.url) throw new Error(data.error || `Upload failed (${res.status})`);
-      setPhotoUrl(data.url);
+      const url = await uploadImageFile(file);
+      setPhotoUrl(url);
       toast({ title: "Photo attached" });
     } catch (e) {
       setPreview("");

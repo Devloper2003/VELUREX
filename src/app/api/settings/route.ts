@@ -129,7 +129,7 @@ export async function PUT(req: NextRequest) {
   }
   if (body.photoUrl !== undefined) {
     const v = String(body.photoUrl).trim();
-    if (v && !v.startsWith("/uploads/")) {
+    if (v && !v.startsWith("/api/uploads/") && !v.startsWith("/uploads/")) {
       return NextResponse.json({ error: "photoUrl must be an uploaded file path" }, { status: 400 });
     }
     data.photoUrl = v;

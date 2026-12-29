@@ -6,6 +6,7 @@ import { inr, fmtDate, STATUS_LABELS } from "@/lib/format";
 import { useSession } from "@/lib/store";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { uploadImageFile } from "@/lib/upload-client";
 import {
   Plus, Search, Loader2, Pencil, Eye, Users, Phone, Mail, MapPin, StickyNote, History, Camera, ImageOff,
 } from "lucide-react";
@@ -186,16 +187,8 @@ export default function GuestsView() {
     }
     setUploading(true);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        headers: useSession.getState().token ? { Authorization: `Bearer ${useSession.getState().token}` } : undefined,
-        body: fd,
-      });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `Upload failed (${res.status})`);
-      const data = (await res.json()) as { url: string };
-      setForm((f) => ({ ...f, photoUrl: data.url }));
+      const url = await uploadImageFile(file);
+      setForm((f) => ({ ...f, photoUrl: url }));
       toast({ title: "Photo ready", description: "Remember to save the guest profile." });
     } catch (e) {
       toast({ title: "Upload failed", description: (e as Error).message, variant: "destructive" });
