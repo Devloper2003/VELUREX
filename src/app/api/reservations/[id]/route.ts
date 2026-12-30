@@ -165,6 +165,10 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx) {
     data.children = children;
   }
   if (body.notes !== undefined) data.notes = String(body.notes ?? "");
+  if (body.otaName !== undefined) data.otaName = String(body.otaName ?? "").trim().slice(0, 60);
+  if (body.guestGstin !== undefined) data.guestGstin = String(body.guestGstin ?? "").trim().toUpperCase().slice(0, 15);
+  if (body.companyName !== undefined) data.companyName = String(body.companyName ?? "").trim().slice(0, 120);
+  if (body.companyAddress !== undefined) data.companyAddress = String(body.companyAddress ?? "").trim().slice(0, 240);
 
   let statusChangedTo = "";
   if (body.status !== undefined) {

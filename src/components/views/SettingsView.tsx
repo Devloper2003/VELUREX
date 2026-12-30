@@ -225,6 +225,12 @@ export default function SettingsView() {
   const [googleEmail, setGoogleEmail] = useState("");
   const [gLive, setGLive] = useState<GoogleLive | null>(null);
   const [gReply, setGReply] = useState<Record<string, string>>({});
+  // Self-service Google OAuth client (per-hotel, encrypted at rest)
+  const [gClientId, setGClientId] = useState("");
+  const [gClientSecret, setGClientSecret] = useState("");
+  const [gClientSaving, setGClientSaving] = useState(false);
+  const [gClientSaved, setGClientSaved] = useState(false);
+  const [gCopiedUri, setGCopiedUri] = useState(false);
 
   // Online payment gateways assigned by the platform owner (read-only for tenants)
   const [payGateways, setPayGateways] = useState<{ id: string; provider: string; label: string; mode: string; isDefault: boolean }[]>([]);
@@ -454,7 +460,24 @@ export default function SettingsView() {
     else void loadGoogle();
   });
 
-  const googleAction = async (action: "connect" | "disconnect" | "sync" | "select-location", locationName?: string) => {
+  const googleAction = async (action: "connect" | "disconnect" | "sync" | "select-location" | "save-client", locationName?: string) => {
+    if (action === "save-client") {
+      setGClientSaving(true);
+      try {
+        const res = await api<{ ok: boolean; redirectUri: string }>("/api/settings/google", {
+          method: "POST",
+          body: JSON.stringify({ action: "save-client", clientId: gClientId, clientSecret: gClientSecret }),
+        });
+        setGClientSaved(true);
+        toast({ title: "Google OAuth client saved", description: "You can connect your Business Profile now." });
+        return res;
+      } catch (e) {
+        toast({ title: "Could not save the OAuth client", description: e instanceof Error ? e.message : undefined, variant: "destructive" });
+        return null;
+      } finally {
+        setGClientSaving(false);
+      }
+    }
     setGoogleBusy(action === "select-location" ? "sync" : action);
     try {
       const res = await api<Partial<GoogleLive> & { authUrl?: string; message?: string; configured?: boolean }>("/api/settings/google", {
@@ -1461,9 +1484,65 @@ export default function SettingsView() {
           </DialogHeader>
           <div className="grid gap-3 py-1">
             {gLive && gLive.configured === false && (
-              <div className="rounded-md border border-warn/40 bg-warn/8 px-3 py-2.5 text-[12px] text-ink flex gap-2">
-                <AlertTriangle className="h-4 w-4 text-warn shrink-0 mt-0.5" />
-                <span>Google sign-in is not configured on this deployment yet — the platform owner must add the Google OAuth credentials (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET) as server secrets.</span>
+              <div className="rounded-md border border-warn/40 bg-warn/8 px-3 py-2.5 text-[12px] text-ink">
+                <div className="flex gap-2">
+                  <AlertTriangle className="h-4 w-4 text-warn shrink-0 mt-0.5" />
+                  <span>
+                    Google sign-in needs an OAuth app for your hotel. One-time setup (about 5 minutes):
+                  </span>
+                </div>
+                <ol className="list-decimal ml-6 mt-1.5 space-y-0.5 text-[11.5px] text-muted-ink">
+                  <li>Open <b className="text-ink">console.cloud.google.com</b> → APIs &amp; Services → OAuth client → <b className="text-ink">Create client</b> (type <b className="text-ink">Web application</b>).</li>
+                  <li>Add this <b className="text-ink">Authorised redirect URI</b> to the client:</li>
+                </ol>
+                <div className="flex items-center gap-2 ml-6 mt-1.5">
+                  <code className="flex-1 min-w-0 truncate rounded bg-panel border border-line px-2 py-1 text-[11px] font-mono">
+                    {typeof window !== "undefined" ? `${window.location.origin}/api/settings/google/callback` : ""}
+                  </code>
+                  <button
+                    type="button"
+                    className="btn-ghost h-7 px-2 text-[11px] shrink-0"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(`${window.location.origin}/api/settings/google/callback`).then(() => {
+                        setGCopiedUri(true);
+                        window.setTimeout(() => setGCopiedUri(false), 2000);
+                      });
+                    }}
+                  >
+                    {gCopiedUri ? "Copied ✓" : "Copy"}
+                  </button>
+                </div>
+                <ol start={3} className="list-decimal ml-6 mt-1.5 space-y-0.5 text-[11.5px] text-muted-ink">
+                  <li>Paste the <b className="text-ink">Client ID</b> and <b className="text-ink">Client Secret</b> below and save — then hit Connect.</li>
+                </ol>
+                <div className="grid sm:grid-cols-2 gap-2.5 mt-2.5">
+                  <input
+                    className="field text-[12px]"
+                    placeholder="Client ID (…apps.googleusercontent.com)"
+                    value={gClientId}
+                    onChange={(e) => setGClientId(e.target.value)}
+                    autoComplete="off"
+                  />
+                  <input
+                    className="field text-[12px] font-mono"
+                    type="password"
+                    placeholder="Client Secret"
+                    value={gClientSecret}
+                    onChange={(e) => setGClientSecret(e.target.value)}
+                    autoComplete="off"
+                  />
+                </div>
+                <div className="flex items-center gap-2 mt-2.5">
+                  <button
+                    type="button"
+                    className="btn-pine h-8 px-3 text-[12px]"
+                    disabled={!gClientId.trim() || !gClientSecret.trim() || gClientSaving}
+                    onClick={() => void googleAction("save-client")}
+                  >
+                    {gClientSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                    {gClientSaved ? "Saved ✓ — now Connect" : "Save OAuth client"}
+                  </button>
+                </div>
               </div>
             )}
 

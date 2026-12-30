@@ -362,8 +362,16 @@ export default function RoomsView() {
                             {QUICK_STATUSES.map((s) => (
                               <SelectItem key={s} value={s}>{STATUS_LABELS[s]}</SelectItem>
                             ))}
-                            {room.status === "occupied" && (
-                              <SelectItem value="occupied" disabled>Occupied (in-house)</SelectItem>
+                            {/* Occupied is always listed so every status is visible in
+                                one place; it can only be selected for a room that IS
+                                occupied (set automatically at check-in) — for a free
+                                room it shows why it can't be picked. */}
+                            {room.status === "occupied" ? (
+                              <SelectItem value="occupied">Occupied (in-house)</SelectItem>
+                            ) : (
+                              <SelectItem value="occupied" disabled>
+                                Occupied — check a guest in
+                              </SelectItem>
                             )}
                           </SelectContent>
                         </Select>

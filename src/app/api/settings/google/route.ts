@@ -5,7 +5,9 @@ import { logActivity } from "@/lib/business";
 import { emitRealtime } from "@/lib/realtime-server";
 import {
   ensureAccessToken,
-  googleConfigured,
+  resolveGoogleClient,
+  saveGoogleClientConfig,
+  GOOGLE_SETUP_HINT,
   listAccounts,
   listLocations,
   listReviews,
@@ -35,8 +37,9 @@ import type { GoogleLocation, GoogleProfile, GoogleReview } from "@/lib/google-b
  */
 export const dynamic = "force-dynamic";
 
-const NOT_CONFIGURED =
-  "Google sign-in is not configured yet. The platform owner must add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET (Cloudflare → Workers → velurex → Settings → Variables and Secrets).";
+function redirectUriFor(req: NextRequest): string {
+  return process.env.GOOGLE_BP_REDIRECT_URI || `${req.nextUrl.origin}/api/settings/google/callback`;
+}
 
 type LiveSnapshot = {
   googleProfile: Omit<GoogleProfile, "tokens">;
@@ -66,12 +69,12 @@ async function syncLive(propertyId: string): Promise<LiveSnapshot> {
   let next: GoogleProfile = { ...profile, lastError: null, needsReauth: false };
 
   if (!profile.connected || !readTokens(profile)) {
-    return { googleProfile: publicProfile({ ...profile, connected: false, needsReauth: false }), locations, reviews, rating, reviewCount, configured: googleConfigured() };
+    return { googleProfile: publicProfile({ ...profile, connected: false, needsReauth: false }), locations, reviews, rating, reviewCount, configured: Boolean(await resolveGoogleClient(propertyId)) };
   }
 
   try {
     const tokens = readTokens(profile)!;
-    const { tokens: fresh, accessToken } = await ensureAccessToken(tokens);
+    const { tokens: fresh, accessToken } = await ensureAccessToken(tokens, propertyId);
     next.tokens = writeTokens(fresh);
 
     // Which account owns this listing? locations/<id> is enough for reviews, but
@@ -136,7 +139,7 @@ async function syncLive(propertyId: string): Promise<LiveSnapshot> {
   }
 
   const saved = await saveGoogleProfile(propertyId, next);
-  return { googleProfile: publicProfile(saved), locations, reviews, rating, reviewCount, configured: googleConfigured() };
+  return { googleProfile: publicProfile(saved), locations, reviews, rating, reviewCount, configured: Boolean(await resolveGoogleClient(propertyId)) };
 }
 
 export async function GET(req: NextRequest) {
@@ -158,27 +161,47 @@ export async function POST(req: NextRequest) {
   const property = await db.property.findUnique({ where: { id: propertyId } });
   if (!property) return NextResponse.json({ error: "Property not found" }, { status: 404 });
 
-  const body = (await req.json().catch(() => null)) as { action?: string; locationName?: string } | null;
+  const body = (await req.json().catch(() => null)) as
+    | { action?: string; locationName?: string; clientId?: string; clientSecret?: string }
+    | null;
   const action = body?.action;
+
+  // Save this hotel's own Google OAuth client (encrypted at rest). Once saved,
+  // the connect flow uses it instead of the platform environment variables.
+  if (action === "save-client") {
+    const clientId = String(body?.clientId ?? "").trim();
+    const clientSecret = String(body?.clientSecret ?? "").trim();
+    if (!clientId || !clientSecret) {
+      return NextResponse.json({ error: "Both the Client ID and the Client Secret are required" }, { status: 400 });
+    }
+    await saveGoogleClientConfig(propertyId, clientId, clientSecret);
+    await logActivity({
+      propertyId, staffId: sub, staffName,
+      action: "GOOGLE_CLIENT_SAVED", entity: "Property", entityId: propertyId,
+      details: `Google OAuth client saved (${clientId.slice(0, 12)}…) — connect flow now uses this hotel's own app`,
+    });
+    return NextResponse.json({ ok: true, configured: true, redirectUri: redirectUriFor(req) });
+  }
+
   if (!action || !["connect", "disconnect", "sync", "select-location"].includes(action)) {
-    return NextResponse.json({ error: "action must be connect | disconnect | sync | select-location" }, { status: 400 });
+    return NextResponse.json({ error: "action must be connect | save-client | disconnect | sync | select-location" }, { status: 400 });
   }
 
   const current = parseProfile(property.googleProfile);
 
   if (action === "connect") {
-    if (!googleConfigured()) {
-      // Not an error the hotel can fix — a clear setup message, no 4xx/5xx noise.
-      return NextResponse.json({ configured: false, message: NOT_CONFIGURED });
+    const started = await startOAuth({ origin: req.nextUrl.origin, propertyId, sub, name: staffName });
+    if (!started.ok) {
+      // Not an error the hotel can fix blindly — a clear setup message, no 4xx/5xx noise.
+      return NextResponse.json({ configured: false, message: started.message, setupHint: GOOGLE_SETUP_HINT, redirectUri: redirectUriFor(req) });
     }
-    const started = startOAuth({ origin: req.nextUrl.origin, propertyId, sub, name: staffName });
     const res = NextResponse.json({ configured: true, authUrl: started.url });
     res.cookies.set(started.cookieName, started.cookie, started.cookieOptions);
     return res;
   }
 
   if (action === "disconnect") {
-    const fresh = await readFresh(current);
+    const fresh = await readFresh(current, propertyId);
     if (fresh) {
       // Best-effort revoke so the stored grant no longer works on Google's side.
       await fetch(REVOKE_URL, {
@@ -196,7 +219,7 @@ export async function POST(req: NextRequest) {
       details: "Google Business Profile disconnected",
     });
     emitRealtime("global", "google:update", { propertyId, profile: next, reviews: [] });
-    return NextResponse.json({ googleProfile: next, reviews: [], locations: [], configured: googleConfigured() });
+    return NextResponse.json({ googleProfile: next, reviews: [], locations: [], configured: Boolean(await resolveGoogleClient(propertyId)) });
   }
 
   if (action === "select-location") {
@@ -217,7 +240,7 @@ export async function POST(req: NextRequest) {
 
   // sync
   if (!current.connected) {
-    return NextResponse.json({ error: "Google Business Profile is not connected", configured: googleConfigured() });
+    return NextResponse.json({ error: "Google Business Profile is not connected", configured: Boolean(await resolveGoogleClient(propertyId)) });
   }
   const snap = await syncLive(propertyId);
   if (snap.googleProfile.connected && !snap.googleProfile.lastError) {
@@ -231,11 +254,11 @@ export async function POST(req: NextRequest) {
   return NextResponse.json(snap);
 }
 
-async function readFresh(p: GoogleProfile) {
+async function readFresh(p: GoogleProfile, propertyId: string) {
   const tokens = readTokens(p);
   if (!tokens) return null;
   try {
-    return (await ensureAccessToken(tokens)).tokens;
+    return (await ensureAccessToken(tokens, propertyId)).tokens;
   } catch {
     return tokens;
   }

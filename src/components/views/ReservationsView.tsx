@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import {
   Plus, Search, Loader2, MoreHorizontal, LogIn, LogOut, Pencil, XCircle, CheckCheck,
   CalendarDays, CalendarClock, Users, FileImage, IndianRupee, Printer, Layers, TicketPercent, ReceiptIndianRupee, Check, BedDouble,
-  Download, ChevronDown, Wallet, Trash2,
+  Download, ChevronDown, Wallet, Trash2, MessageCircle, Mail,
 } from "lucide-react";
 import { receiptHtml, type ReceiptPayload } from "@/lib/receipt-html";
 import { invoiceHtml, type InvoicePayload } from "@/lib/invoice-format";
@@ -40,6 +40,10 @@ interface Reservation {
   confirmationNumber: string;
   status: string;
   source: string;
+  otaName?: string;
+  guestGstin?: string;
+  companyName?: string;
+  companyAddress?: string;
   checkIn: string;
   checkOut: string;
   nights: number;
@@ -260,6 +264,12 @@ export default function ReservationsView() {
   const [invoiceData, setInvoiceData] = useState<InvoicePayload | null>(null);
   const [invoiceLoading, setInvoiceLoading] = useState(false);
   const [invoiceError, setInvoiceError] = useState("");
+  const [sendingWa, setSendingWa] = useState(false);
+  const [sendingEmail, setSendingEmail] = useState(false);
+  // Auto-send once per invoice open — the bill goes out to the guest's
+  // WhatsApp (if a phone is saved) and email (if saved and email is
+  // configured) the moment the bill is generated, without a second tap.
+  const autoSentFor = useRef<string | null>(null);
 
   // Property details (address/GSTIN) enrich the printable registration card
   useEffect(() => {
@@ -410,6 +420,97 @@ export default function ReservationsView() {
     toast({ title: "Invoice downloaded", description: `${invoiceData.invoiceNo} · ${invoiceData.hotel.name}` });
   }
 
+  function billMessage(inv: InvoicePayload, res: Reservation): string {
+    const room = res.room ? `Room ${res.room.number}` : res.roomType?.name ?? "Room unassigned";
+    return [
+      `🧾 *Bill — ${inv.hotel.name}*`,
+      `Confirmation: ${res.confirmationNumber}`,
+      `Guest: ${inv.billTo.fullName}`,
+      `${room} · ${res.nights} night(s) · ${fmtDate(res.checkIn)} → ${fmtDate(res.checkOut)}`,
+      `Total: ₹${inv.grandTotal.toLocaleString("en-IN")} (Paid ₹${inv.paid.toLocaleString("en-IN")}${inv.balance > 0 ? ` · Balance ₹${inv.balance.toLocaleString("en-IN")}` : ""})`,
+      `GSTIN: ${inv.hotel.gstin || "—"}`,
+      ``,
+      `Thank you for staying with us! 🙏`,
+    ].join("\n");
+  }
+
+  async function sendBillWhatsApp() {
+    if (!invoiceData || !invoiceRes || !invoiceRes.guest.phone) return;
+    setSendingWa(true);
+    try {
+      await api("/api/whatsapp/send", {
+        method: "POST",
+        body: JSON.stringify({
+          toPhone: invoiceRes.guest.phone,
+          templateName: "custom",
+          body: billMessage(invoiceData, invoiceRes),
+        }),
+      });
+      toast({ title: "Bill sent on WhatsApp", description: `${invoiceData.invoiceNo} → ${invoiceRes.guest.phone}` });
+    } catch (e) {
+      toast({ title: "WhatsApp send failed", description: (e as Error).message, variant: "destructive" });
+    } finally {
+      setSendingWa(false);
+    }
+  }
+
+  async function sendBillEmail() {
+    if (!invoiceRes) return;
+    setSendingEmail(true);
+    try {
+      const d = await api<{ to: string }>(`/api/invoice/${invoiceRes.id}/email`, { method: "POST", body: "{}" });
+      toast({ title: "Bill emailed", description: `${invoiceData?.invoiceNo ?? ""} → ${d.to}` });
+    } catch (e) {
+      toast({ title: "Email send failed", description: (e as Error).message, variant: "destructive" });
+    } finally {
+      setSendingEmail(false);
+    }
+  }
+
+  // Auto-send the moment the bill is generated/opened — WhatsApp + email,
+  // each once per open, silently reporting what actually went out.
+  useEffect(() => {
+    if (!invoiceData || !invoiceRes) return;
+    if (autoSentFor.current === invoiceRes.id) return;
+    autoSentFor.current = invoiceRes.id;
+    const hasPhone = !!invoiceRes.guest.phone;
+    const hasEmail = !!invoiceRes.guest.email?.trim();
+    if (!hasPhone && !hasEmail) return;
+    (async () => {
+      const results: string[] = [];
+      if (hasPhone) {
+        try {
+          await api("/api/whatsapp/send", {
+            method: "POST",
+            body: JSON.stringify({
+              toPhone: invoiceRes.guest.phone,
+              templateName: "custom",
+              body: billMessage(invoiceData, invoiceRes),
+            }),
+          });
+          results.push(`WhatsApp ✓ ${invoiceRes.guest.phone}`);
+        } catch (e) {
+          results.push(`WhatsApp ✗ ${(e as Error).message.slice(0, 60)}`);
+        }
+      }
+      if (hasEmail) {
+        try {
+          const d = await api<{ to: string }>(`/api/invoice/${invoiceRes.id}/email`, { method: "POST", body: "{}" });
+          results.push(`Email ✓ ${d.to}`);
+        } catch (e) {
+          results.push(`Email ✗ ${(e as Error).message.slice(0, 60)}`);
+        }
+      }
+      const ok = results.filter((r) => r.includes("✓"));
+      const fail = results.filter((r) => r.includes("✗"));
+      toast({
+        title: ok.length ? `Bill sent — ${ok.join(" · ")}` : "Auto-send needs setup",
+        description: fail.length ? fail.join(" · ") : "Guest received the bill automatically",
+        variant: fail.length && !ok.length ? "destructive" : undefined,
+      });
+    })();
+  }, [invoiceData, invoiceRes]);
+
   if (loading) {
     return (
       <div className="panel p-6 space-y-3">
@@ -525,9 +626,10 @@ export default function ReservationsView() {
                   <td className="td">
                     <span
                       className={cn("badge", SOURCE_BADGE[r.source] ?? "border-line-strong bg-plaster text-muted-ink")}
-                      title={`Booked via ${SOURCE_LABEL[r.source] ?? r.source}`}
+                      title={`Booked via ${SOURCE_LABEL[r.source] ?? r.source}${r.otaName ? ` (${r.otaName})` : ""}`}
                     >
                       {SOURCE_LABEL[r.source] ?? r.source.replace("_", " ")}
+                      {r.source === "ota" && r.otaName ? <span className="ml-1 font-semibold">· {r.otaName}</span> : null}
                     </span>
                   </td>
                   <td className="td">
@@ -754,8 +856,20 @@ export default function ReservationsView() {
             </>
           )}
 
-          <DialogFooter className="gap-2">
+          <DialogFooter className="gap-2 flex-wrap">
             <button className="btn-ghost h-9" onClick={() => setInvoiceRes(null)}>Close</button>
+            {invoiceRes?.guest.phone && (
+              <button className="btn-outline h-9" disabled={!invoiceData || sendingWa} onClick={sendBillWhatsApp}>
+                {sendingWa ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageCircle className="h-4 w-4 text-ok" />}
+                {sendingWa ? "Sending…" : "WhatsApp"}
+              </button>
+            )}
+            {invoiceRes?.guest.email && (
+              <button className="btn-outline h-9" disabled={!invoiceData || sendingEmail} onClick={sendBillEmail}>
+                {sendingEmail ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4 text-brass" />}
+                {sendingEmail ? "Sending…" : "Email"}
+              </button>
+            )}
             <button className="btn-outline h-9" disabled={!invoiceData} onClick={downloadInvoice}>
               <Download className="h-4 w-4" /> Download
             </button>
@@ -792,6 +906,7 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
     fullName: "", phone: "", email: "", idType: "aadhaar", idNumber: "",
     checkIn: todayISO(), checkOut: toISODate(addDays(todayISO(), 1)),
     adults: "1", children: "0", roomTypeId: "", roomId: "any", nightlyRate: "", source: "front_desk", notes: "", status: "confirmed", groupCode: "",
+    otaName: "Booking.com", gstFields: false, companyName: "", guestGstin: "", companyAddress: "",
   });
   const [blocked, setBlocked] = useState<Set<string>>(new Set());
   const [availLoading, setAvailLoading] = useState(false);
@@ -914,6 +1029,12 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
         status: form.status,
         groupCode: form.groupCode.trim() || undefined,
         promoCode: promoApplied?.code || undefined,
+        otaName: form.source === "ota" ? form.otaName : undefined,
+        // Optional GST billing details — only saved when the section is used,
+        // so a plain reservation never carries empty GST noise.
+        guestGstin: form.gstFields ? form.guestGstin.trim() : undefined,
+        companyName: form.gstFields ? form.companyName.trim() : undefined,
+        companyAddress: form.gstFields ? form.companyAddress.trim() : undefined,
       };
       if (mode === "existing") {
         if (!guestId) throw new Error("Select an existing guest or switch to New Guest");
@@ -975,24 +1096,58 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
               value={guestQuery}
               onChange={(e) => setGuestQuery(e.target.value)}
             />
-            <div className="max-h-36 overflow-y-auto scroll-slim rounded-md border border-line divide-y divide-line/60">
+            <div className="max-h-[104px] overflow-y-auto scroll-slim rounded-md border border-line divide-y divide-line/60">
               {filteredGuests.map((g) => (
-                <button
+                <div
                   key={g.id}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => setGuestId(g.id)}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setGuestId(g.id); }}
                   className={cn(
-                    "w-full flex items-center justify-between px-3 py-2 text-left text-[13px] transition",
+                    "w-full flex items-center justify-between gap-2 px-3 py-1.5 text-left text-[13px] transition cursor-pointer",
                     guestId === g.id ? "bg-pine-100 text-pine-700 font-medium" : "hover:bg-plaster/70"
                   )}
                 >
-                  <span>{g.fullName}</span>
-                  <span className="text-[11px] text-muted-ink">{g.phone}</span>
-                </button>
+                  <span className="truncate">{g.fullName}</span>
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    {/* Google the guest (public info lookup) + one-tap call */}
+                    <a
+                      href={`https://www.google.com/search?q=${encodeURIComponent(g.fullName)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      title={`Search “${g.fullName}” on Google`}
+                      className="inline-flex items-center justify-center h-6 w-6 rounded border border-line-strong bg-panel text-muted-ink hover:text-brass hover:border-brass transition"
+                      aria-label={`Google search for ${g.fullName}`}
+                    >
+                      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true">
+                        <path d="M21.35 11.1h-9.17v2.73h6.31c-.27 1.49-1.71 4.37-6.31 4.37a6.94 6.94 0 0 1 0-13.87c1.94 0 3.25.83 4 1.54l2.73-2.63C17.19 1.53 14.65.5 12.18.5 6.86.5 2.5 4.86 2.5 10.18s4.36 9.68 9.68 9.68c5.59 0 9.3-3.93 9.3-9.46 0-.71-.08-1.24-.13-1.3z" />
+                      </svg>
+                    </a>
+                    {g.phone && (
+                      <a
+                        href={`tel:${g.phone.replace(/\s/g, "")}`}
+                        onClick={(e) => e.stopPropagation()}
+                        title={`Call ${g.fullName}`}
+                        className="inline-flex items-center justify-center h-6 w-6 rounded border border-line-strong bg-panel text-muted-ink hover:text-ok hover:border-ok transition"
+                        aria-label={`Call ${g.fullName} at ${g.phone}`}
+                      >
+                        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true">
+                          <path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z" />
+                        </svg>
+                      </a>
+                    )}
+                  </span>
+                </div>
               ))}
               {filteredGuests.length === 0 && (
                 <div className="px-3 py-4 text-[13px] text-muted-ink text-center">No guests found — switch to “New Guest”.</div>
               )}
             </div>
+            {filteredGuests.length > 3 && (
+              <p className="text-[11px] text-muted-ink">Showing top matches — scroll for more, or keep typing to narrow the search.</p>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1092,6 +1247,17 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
               </SelectContent>
             </Select>
           </div>
+          <div className={cn(form.source !== "ota" && "hidden")}>
+            <label className="field-label">Which OTA?</label>
+            <Select value={form.otaName} onValueChange={(v) => setForm({ ...form, otaName: v === "__other" ? "Other" : v })}>
+              <SelectTrigger className="w-full"><SelectValue placeholder="Select OTA" /></SelectTrigger>
+              <SelectContent>
+                {["Booking.com", "MakeMyTrip", "Airbnb", "Agoda", "Expedia", "Goibibo", "Yatra", "Cleartrip", "OYO", "Other"].map((o) => (
+                  <SelectItem key={o} value={o}>{o}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <div>
             <label className="field-label">Status</label>
             <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
@@ -1111,6 +1277,40 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
         <div>
           <label className="field-label">Notes</label>
           <textarea className="field h-16 py-2" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Special requests…" />
+        </div>
+
+        {/* Optional GST billing details — business guests who need a proper GST invoice */}
+        <div className="rounded-md border border-dashed border-pine-700/40 bg-pine-100/30 px-3 py-2.5">
+          <button
+            type="button"
+            className="flex w-full flex-wrap items-center justify-between gap-x-2 text-left"
+            onClick={() => setForm({ ...form, gstFields: !form.gstFields })}
+            aria-expanded={form.gstFields}
+          >
+            <span className="field-label flex items-center gap-1 !mb-0 min-w-0 flex-wrap">
+              <ReceiptIndianRupee className="h-3.5 w-3.5 text-pine-700 shrink-0" />
+              <span>GST Billing Details</span>
+              <span className="text-muted-ink font-normal normal-case">(optional — company / business guests)</span>
+            </span>
+            <span className="text-[11px] text-brass font-medium shrink-0">{form.gstFields ? "Hide −" : "Add +"}</span>
+          </button>
+          {form.gstFields && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2.5">
+              <div>
+                <label className="field-label">Company Name</label>
+                <input className="field" value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} placeholder="e.g. Verma Enterprises Pvt Ltd" />
+              </div>
+              <div>
+                <label className="field-label">Guest GSTIN</label>
+                <input className="field uppercase font-mono text-[13px]" value={form.guestGstin} onChange={(e) => setForm({ ...form, guestGstin: e.target.value.toUpperCase() })} placeholder="e.g. 27AABCU9603R1ZM" maxLength={15} />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="field-label">Company Billing Address</label>
+                <input className="field" value={form.companyAddress} onChange={(e) => setForm({ ...form, companyAddress: e.target.value })} placeholder="Registered address for the GST invoice" />
+              </div>
+              <p className="sm:col-span-2 text-[11px] text-muted-ink">These details print on the GST tax invoice (Bill To section) so the guest can claim input tax credit.</p>
+            </div>
+          )}
         </div>
 
         {/* Promo code */}

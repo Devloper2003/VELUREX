@@ -12,6 +12,35 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.15.0] — 2026-12-30 · Front Desk Plus
+
+### Added — OTA bookings say where they came from
+- Reservation form: when Source = OTA, a second picker appears (Booking.com, MakeMyTrip, Airbnb, Agoda, Expedia, Goibibo, Yatra, Cleartrip, OYO, Other). The choice is saved on the reservation and rendered on every list row (`OTA · Booking.com`).
+
+### Added — GST billing details, optional, flowing into the invoice
+- The reservation form gains an optional "GST Billing Details" section: Company Name, Guest GSTIN, Company Billing Address. Saved on the reservation, they print in the invoice's **Bill To** block (a distinct "GST Billing Details" sub-panel on screen and in the printed/downloadable document) so business guests can claim input tax credit.
+
+### Added — hotel logo on every invoice
+- The photo uploaded in Settings now prints as the invoice header logo (screen document + print/download HTML), with a graceful text-only fallback when no photo is set.
+
+### Added — bills deliver themselves (WhatsApp + email)
+- The moment an invoice is generated/opened, the bill is auto-sent to the guest: a formatted bill summary on **WhatsApp** (via the connected WhatsApp number) and the full GST invoice document by **email**. Manual WhatsApp / Email buttons sit next to Print and Download for re-sending; every attempt reports honestly (sent / needs-setup / failed with the reason).
+- Email transport is Resend (HTTP-based — works on Workers). Two secrets switch it on: `RESEND_API_KEY` + `RESEND_FROM`; until then the route answers 501 with that exact guidance instead of pretending.
+
+### Improved — guest picker (Existing Guest tab)
+- Shows **3 matches at a time** with a slim scroll (previously a long unbroken list), a hint line when more matches exist, and every match now carries one-tap **Google search** and **Call** buttons in place of the raw phone number.
+
+### Improved — Google Business Profile is self-service
+- No more "the platform owner must add secrets" dead end: the Settings card now walks the hotel admin through creating their own Google OAuth client, shows the **exact redirect URI to register** (copy button included), and saves the Client ID + Secret **encrypted at rest** on the property. The connect flow uses the tenant's app first and the platform environment as fallback.
+
+### Improved — room status dropdown shows every status
+- Occupied is now always listed alongside Vacant/Dirty/Clean/Out of Order (selectable only for rooms that are actually in-house — it reads "Occupied — check a guest in" otherwise), so nothing is hidden from the operator.
+
+### Added — runtime additive schema migration
+- New additive columns (OTA name, GST fields, Google client config) apply themselves once per isolate as idempotent `ADD COLUMN IF NOT EXISTS` ALTERs, awaited before the first authenticated query — deployments no longer need a manual `db push` for additive changes.
+
+---
+
 ## [2.14.2] — 2026-12-30 · Clear Layers
 
 ### Fixed — select dropdowns blended into dense tables (Rooms grid "ghost item")

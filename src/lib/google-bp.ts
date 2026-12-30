@@ -14,11 +14,15 @@ import { encryptJSON, decryptJSON } from "@/lib/crypto";
  * the location's reviews straight from the Google Business Profile APIs, so
  * the dashboard shows what Google shows right now.
  *
- * Credentials come ONLY from the environment:
- *   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET        (OAuth app — server only)
- *   GOOGLE_BP_REDIRECT_URI                       (optional; defaults to
- *                                                <origin>/api/settings/google/callback)
- * Add them with `wrangler secret put` — never in source.
+ * Credentials come from EITHER source, tenant config first:
+ *   1. Per-tenant OAuth app — saved in Settings → Google Business Profile
+ *      (Client ID + Secret), stored AES-256-GCM encrypted in
+ *      Property.googleClientConfig. Lets every hotel connect its own listing
+ *      without the platform owner touching worker secrets.
+ *   2. Platform environment: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+ *      (`wrangler secret put`) — the fallback for the whole deployment.
+ *   GOOGLE_BP_REDIRECT_URI (optional; defaults to
+ *      <origin>/api/settings/google/callback)
  */
 
 /**
@@ -103,6 +107,59 @@ export function googleConfigured(): boolean {
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 }
 
+export interface GoogleClientCreds {
+  clientId: string;
+  clientSecret: string;
+}
+
+export const GOOGLE_SETUP_HINT =
+  "Create an OAuth client at console.cloud.google.com (type: Web application), authorise this origin, add the redirect URI shown on the Google Business Profile card, then paste the Client ID and Secret into Settings → Google Business Profile.";
+
+/**
+ * Resolve the Google OAuth client for a tenant — its own saved credentials
+ * first, then the platform environment. Null when neither is configured.
+ */
+export async function resolveGoogleClient(propertyId: string): Promise<GoogleClientCreds | null> {
+  try {
+    const row = await db.property.findUnique({
+      where: { id: propertyId },
+      select: { googleClientConfig: true },
+    });
+    const cfg = decryptJSON<{ clientId?: string; clientSecret?: string }>(row?.googleClientConfig);
+    if (cfg?.clientId && cfg?.clientSecret) return { clientId: cfg.clientId, clientSecret: cfg.clientSecret };
+  } catch {
+    // unreadable/damaged config — fall through to the environment
+  }
+  if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+    return { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET };
+  }
+  return null;
+}
+
+/** Save (or overwrite) the tenant's own OAuth client, encrypted at rest. */
+export async function saveGoogleClientConfig(
+  propertyId: string,
+  clientId: string,
+  clientSecret: string
+): Promise<void> {
+  const payload = encryptJSON({ clientId: clientId.trim(), clientSecret: clientSecret.trim() });
+  await db.property.update({ where: { id: propertyId }, data: { googleClientConfig: payload } });
+}
+
+/** Tenant config set? (drives whether the Settings card shows the form) */
+export async function hasTenantGoogleClient(propertyId: string): Promise<boolean> {
+  try {
+    const row = await db.property.findUnique({
+      where: { id: propertyId },
+      select: { googleClientConfig: true },
+    });
+    const cfg = decryptJSON<{ clientId?: string }>(row?.googleClientConfig);
+    return Boolean(cfg?.clientId);
+  } catch {
+    return false;
+  }
+}
+
 /** Decode the email out of an id_token (JWT) without trusting anything else. */
 function idTokenEmail(idToken: string | undefined): string | undefined {
   if (!idToken) return undefined;
@@ -139,7 +196,23 @@ export function stateCookieOptions(maxAge = STATE_TTL_MS / 1000) {
  * the round-trip to this tenant (and the PKCE verifier that binds it to this
  * request). `state` is never trusted on its own — the cookie is encrypted.
  */
-export function startOAuth(input: { origin: string; propertyId: string; sub: string; name: string }) {
+export type StartOAuthResult =
+  | { ok: true; url: string; state: string; cookie: string; cookieName: string; cookieOptions: ReturnType<typeof stateCookieOptions> }
+  | { ok: false; message: string };
+
+export async function startOAuth(input: {
+  origin: string;
+  propertyId: string;
+  sub: string;
+  name: string;
+}): Promise<StartOAuthResult> {
+  const creds = await resolveGoogleClient(input.propertyId);
+  if (!creds) {
+    return {
+      ok: false,
+      message: `Google sign-in is not configured yet. ${GOOGLE_SETUP_HINT}`,
+    };
+  }
   const state = b64url(randomBytes(24));
   const verifier = b64url(randomBytes(48));
   const challenge = b64url(createHash("sha256").update(verifier).digest());
@@ -153,7 +226,7 @@ export function startOAuth(input: { origin: string; propertyId: string; sub: str
   } satisfies StoredState);
 
   const url = new URL(AUTH_URL);
-  url.searchParams.set("client_id", process.env.GOOGLE_CLIENT_ID!);
+  url.searchParams.set("client_id", creds.clientId);
   url.searchParams.set("redirect_uri", redirectUri(input.origin));
   url.searchParams.set("response_type", "code");
   url.searchParams.set("scope", GOOGLE_BP_SCOPES);
@@ -163,7 +236,7 @@ export function startOAuth(input: { origin: string; propertyId: string; sub: str
   url.searchParams.set("code_challenge_method", "S256");
   url.searchParams.set("state", state);
 
-  return { url: url.toString(), state, cookie, cookieName: STATE_COOKIE, cookieOptions: stateCookieOptions() };
+  return { ok: true, url: url.toString(), state, cookie, cookieName: STATE_COOKIE, cookieOptions: stateCookieOptions() };
 }
 
 /** Validate callback parameters against the encrypted state cookie. */
@@ -212,22 +285,31 @@ async function googleForm(url: string, body: Record<string, string>, timeoutMs =
   };
 }
 
-export async function exchangeCode(input: { origin: string; code: string; verifier: string }): Promise<TokenResult> {
+export async function exchangeCode(input: {
+  origin: string;
+  code: string;
+  verifier: string;
+  propertyId: string;
+}): Promise<TokenResult> {
+  const creds = await resolveGoogleClient(input.propertyId);
+  if (!creds) return { ok: false, status: 501, message: `Google OAuth client is not configured. ${GOOGLE_SETUP_HINT}` };
   return googleForm(TOKEN_URL, {
     code: input.code,
-    client_id: process.env.GOOGLE_CLIENT_ID!,
-    client_secret: process.env.GOOGLE_CLIENT_SECRET!,
+    client_id: creds.clientId,
+    client_secret: creds.clientSecret,
     redirect_uri: redirectUri(input.origin),
     grant_type: "authorization_code",
     code_verifier: input.verifier,
   });
 }
 
-async function refreshAccessToken(tokens: GoogleTokens): Promise<GoogleTokens> {
+async function refreshAccessToken(tokens: GoogleTokens, propertyId: string): Promise<GoogleTokens> {
+  const creds = await resolveGoogleClient(propertyId);
+  if (!creds) throw new Error(`Google OAuth client is not configured. ${GOOGLE_SETUP_HINT}`);
   if (!tokens.refreshToken) throw new Error("no-refresh-token");
   const out = await googleForm(TOKEN_URL, {
-    client_id: process.env.GOOGLE_CLIENT_ID!,
-    client_secret: process.env.GOOGLE_CLIENT_SECRET!,
+    client_id: creds.clientId,
+    client_secret: creds.clientSecret,
     refresh_token: tokens.refreshToken,
     grant_type: "refresh_token",
   });
@@ -240,11 +322,14 @@ async function refreshAccessToken(tokens: GoogleTokens): Promise<GoogleTokens> {
 }
 
 /** Tokens are valid → returned as-is; expiring soon → refreshed; revoked → "reauth". */
-export async function ensureAccessToken(tokens: GoogleTokens): Promise<{ tokens: GoogleTokens; accessToken: string }> {
+export async function ensureAccessToken(
+  tokens: GoogleTokens,
+  propertyId: string
+): Promise<{ tokens: GoogleTokens; accessToken: string }> {
   if (Date.now() < tokens.expiresAt - 60_000 && tokens.accessToken) {
     return { tokens, accessToken: tokens.accessToken };
   }
-  const next = await refreshAccessToken(tokens);
+  const next = await refreshAccessToken(tokens, propertyId);
   return { tokens: next, accessToken: next.accessToken };
 }
 

@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const fresh = await ensureAccessToken(tokens);
+    const fresh = await ensureAccessToken(tokens, propertyId);
     const result = await replyToReview(fresh.accessToken, reviewName, comment);
     if (fresh.tokens.accessToken !== tokens.accessToken) {
       await saveGoogleProfile(propertyId, { ...profile, tokens: writeTokens(fresh.tokens) });

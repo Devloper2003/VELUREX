@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
 
   const { propertyId, sub, name: staffName, verifier } = checked;
 
-  const exchange = await exchangeCode({ origin: url.origin, code, verifier });
+  const exchange = await exchangeCode({ origin: url.origin, code, verifier, propertyId });
   if (!exchange.ok) return consume(fail(exchange.message));
   const { tokens, email } = exchange;
 

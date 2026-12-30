@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.14.2";
+export const APP_VERSION = "2.15.0";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Clear Layers";
+export const APP_RELEASE_CODENAME = "Front Desk Plus";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,20 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.15.0",
+    date: "2026-12-30",
+    codename: "Front Desk Plus",
+    highlights: [
+      "OTA bookings now say WHERE they came from — pick the OTA (Booking.com, MakeMyTrip, Airbnb, Agoda…) when the source is OTA and it shows on every reservation row",
+      "GST invoices done properly: optional GST billing details (company name, guest GSTIN, address) on the reservation flow into the invoice's Bill To section, and the hotel's uploaded logo now prints on every invoice",
+      "Bills deliver themselves — generating an invoice auto-sends it to the guest's WhatsApp and email (print/download still there, plus manual WhatsApp/Email buttons). Email needs RESEND_API_KEY + RESEND_FROM secrets; WhatsApp uses the connected number",
+      "Guest picker: shows 3 matches with a scroll, and every match carries one-tap Google-search and Call buttons",
+      "Google Business Profile is now self-service — save your own OAuth Client ID/Secret right from Settings (encrypted at rest) and connect, no platform secrets needed. The card shows the exact redirect URI to register",
+      "Room status dropdown lists every status in one place, including Occupied (selectable only when a guest is checked in)",
+      "Schema additions (OTA name, GST fields, Google client config) now apply themselves at runtime as additive ALTERs — no manual migration step on deployments",
+    ],
+  },
   {
     version: "2.14.2",
     date: "2026-12-30",

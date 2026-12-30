@@ -23,6 +23,7 @@ model Property {
   businessCategory    String    @default("Luxury Hotel") // positioning / star category
   photoUrl            String    @default("") // property hero photo (/uploads/…)
   googleProfile       String    @default("") // JSON {connected,accountEmail,profileName,lastSyncedAt}
+  googleClientConfig  String    @default("") // AES-256-GCM encrypted JSON {clientId,clientSecret} — per-tenant Google OAuth app (falls back to platform env vars)
   currency            String    @default("INR")
   timezone            String    @default("Asia/Kolkata")
   businessDate        DateTime  @default(now()) // current open business date (rolled by night audit)
@@ -217,6 +218,10 @@ model Reservation {
   roomTypeId         String?
   status             String    @default("confirmed") // hold | confirmed | checked_in | checked_out | cancelled | no_show
   source             String    @default("front_desk") // front_desk | booking_engine | walk_in | ota | phone
+  otaName            String    @default("") // which OTA the booking came through (Booking.com, MakeMyTrip, Airbnb…) — shown when source=ota
+  guestGstin         String    @default("") // guest/company GSTIN for the GST tax invoice (optional, business guests)
+  companyName        String    @default("") // billing company name (GST invoice "Bill To" details)
+  companyAddress     String    @default("") // billing company address (GST invoice)
   checkIn            DateTime
   checkOut           DateTime
   nights             Int       @default(1)

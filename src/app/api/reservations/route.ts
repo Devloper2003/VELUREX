@@ -182,6 +182,13 @@ export async function POST(req: NextRequest) {
   const totalAmount = Math.round((grossTotal - discountAmount) * 100) / 100;
   const confirmationNumber = await uniqueConfirmationNumber();
 
+  // Optional booking metadata: OTA name (when source=ota) and the guest's GST
+  // billing details for a proper GST tax invoice.
+  const otaName = source === "ota" ? String(body.otaName ?? "").trim().slice(0, 60) : "";
+  const guestGstin = String(body.guestGstin ?? "").trim().toUpperCase().slice(0, 15);
+  const companyName = String(body.companyName ?? "").trim().slice(0, 120);
+  const companyAddress = String(body.companyAddress ?? "").trim().slice(0, 240);
+
   const reservation = await db.reservation.create({
     data: {
       propertyId,
@@ -191,6 +198,10 @@ export async function POST(req: NextRequest) {
       roomTypeId: roomTypeId ?? null,
       status: finalStatus,
       source,
+      otaName,
+      guestGstin,
+      companyName,
+      companyAddress,
       checkIn: startIn,
       checkOut: startOut,
       nights,

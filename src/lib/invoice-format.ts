@@ -23,8 +23,20 @@ export interface InvoiceLine {
 export interface InvoicePayload {
   invoiceNo: string;
   date: string;
-  hotel: { name: string; address: string; city: string; state: string; gstin: string; phone: string; email: string };
-  billTo: { fullName: string; phone: string; email: string; address: string; city: string; idType: string; idNumber: string };
+  hotel: { name: string; address: string; city: string; state: string; gstin: string; phone: string; email: string; photoUrl?: string };
+  billTo: {
+    fullName: string;
+    phone: string;
+    email: string;
+    address: string;
+    city: string;
+    idType: string;
+    idNumber: string;
+    /** Optional GST billing details captured on the reservation (business guests). */
+    gstin?: string;
+    companyName?: string;
+    companyAddress?: string;
+  };
   reservation: {
     id: string;
     confirmationNumber: string;
@@ -116,6 +128,18 @@ export function invoiceHtml(inv: InvoicePayload): string {
   const notesHtml = invoiceNotes(inv).length
     ? `<div class="panel" style="margin-top:14px"><p class="dim" style="margin:0 0 6px">BILLING NOTES</p><ul style="margin:0;padding-left:16px;font-size:12px;color:#26302c">${invoiceNotes(inv).map((n) => `<li style="margin-bottom:3px">${esc(n)}</li>`).join("")}</ul></div>`
     : "";
+  // Hotel logo (uploaded in Settings) — falls back to the text-only header.
+  const logo = inv.hotel.photoUrl
+    ? `<img src="${esc(inv.hotel.photoUrl)}" alt="${esc(inv.hotel.name)} logo" style="height:64px;width:64px;object-fit:contain;border-radius:10px;border:1px solid #e3d7c1;background:#fff" />`
+    : "";
+  const guestGstHtml = inv.billTo.gstin || inv.billTo.companyName
+    ? `<div style="margin-top:8px;border-top:1px dashed #d3c3a4;padding-top:8px">
+        <p class="dim" style="margin:0 0 3px">GST BILLING DETAILS</p>
+        ${inv.billTo.companyName ? `<b>${esc(inv.billTo.companyName)}</b><br/>` : ""}
+        ${inv.billTo.gstin ? `GSTIN: <b style="color:#26302c">${esc(inv.billTo.gstin)}</b><br/>` : ""}
+        ${inv.billTo.companyAddress ? `<span class="dim">${esc(inv.billTo.companyAddress)}</span><br/>` : ""}
+      </div>`
+    : "";
   return `<!doctype html>
 <html><head><meta charset="utf-8"/><title>${esc(inv.invoiceNo)}</title>
 <style>
@@ -139,11 +163,14 @@ export function invoiceHtml(inv: InvoicePayload): string {
 </style></head>
 <body>
   <div class="head">
-    <div><h1>${esc(inv.hotel.name)}</h1><p class="dim">${esc(inv.hotel.address)}${inv.hotel.address ? ", " : ""}${esc(inv.hotel.city)}${inv.hotel.state ? ", " + esc(inv.hotel.state) : ""}<br/>GSTIN: <b>${esc(inv.hotel.gstin) || "—"}</b>${inv.hotel.phone ? ` · Phone: ${esc(inv.hotel.phone)}` : ""}${inv.hotel.email ? ` · ${esc(inv.hotel.email)}` : ""}</p></div>
+    <div style="display:flex;align-items:center;gap:14px">
+      ${logo}
+      <div><h1>${esc(inv.hotel.name)}</h1><p class="dim">${esc(inv.hotel.address)}${inv.hotel.address ? ", " : ""}${esc(inv.hotel.city)}${inv.hotel.state ? ", " + esc(inv.hotel.state) : ""}<br/>GSTIN: <b>${esc(inv.hotel.gstin) || "—"}</b>${inv.hotel.phone ? ` · Phone: ${esc(inv.hotel.phone)}` : ""}${inv.hotel.email ? ` · ${esc(inv.hotel.email)}` : ""}</p></div>
+    </div>
     <div style="text-align:right"><p class="tag">TAX INVOICE</p><p class="dim">Invoice No: <b style="color:#26302c">${esc(inv.invoiceNo)}</b><br/>Date: ${dateStr}<br/>Place of Supply: <b style="color:#26302c">${esc(placeOfSupply)}</b></p></div>
   </div>
   <div class="cols">
-    <div><p class="dim" style="margin:0">BILL TO</p><b>${esc(inv.billTo.fullName)}</b><br/><span class="dim">${esc(inv.billTo.address)}${inv.billTo.address ? ", " : ""}${esc(inv.billTo.city)}<br/>${esc(inv.billTo.phone)}${inv.billTo.email ? " · " + esc(inv.billTo.email) : ""}${inv.billTo.idType ? "<br/>" + esc(inv.billTo.idType).toUpperCase() + " " + esc(inv.billTo.idNumber) : ""}</span></div>
+    <div><p class="dim" style="margin:0">BILL TO</p><b>${esc(inv.billTo.fullName)}</b><br/><span class="dim">${esc(inv.billTo.address)}${inv.billTo.address ? ", " : ""}${esc(inv.billTo.city)}<br/>${esc(inv.billTo.phone)}${inv.billTo.email ? " · " + esc(inv.billTo.email) : ""}${inv.billTo.idType ? "<br/>" + esc(inv.billTo.idType).toUpperCase() + " " + esc(inv.billTo.idNumber) : ""}</span>${guestGstHtml}</div>
     <div style="text-align:right"><p class="dim" style="margin:0">STAY</p>Room <b>${esc(inv.reservation.room?.number ?? "—")}</b> (${esc(inv.reservation.room?.roomType.name ?? "—")})<br/><span class="dim">${new Date(inv.reservation.checkIn).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} → ${new Date(inv.reservation.checkOut).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} · ${inv.reservation.nights} night(s)<br/>Conf #${esc(inv.reservation.confirmationNumber)}</span></div>
   </div>
   <table><thead><tr><th>#</th><th>Description</th><th>HSN/SAC</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Taxable</th><th class="r">GST%</th><th class="r">GST Amt</th></tr></thead><tbody>${lines}</tbody></table>

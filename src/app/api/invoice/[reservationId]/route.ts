@@ -16,7 +16,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rese
     where: { id: reservationId, propertyId },
     include: {
       property: {
-        select: { name: true, address: true, city: true, state: true, gstin: true, phone: true, email: true },
+        select: { name: true, address: true, city: true, state: true, gstin: true, phone: true, email: true, photoUrl: true },
       },
       guest: {
         select: { fullName: true, phone: true, email: true, address: true, city: true, idType: true, idNumber: true },
@@ -82,7 +82,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rese
     invoiceNo: `INV-${reservation.confirmationNumber}`,
     date: new Date().toISOString(),
     hotel: reservation.property,
-    billTo: reservation.guest,
+    billTo: {
+      ...reservation.guest,
+      // Optional GST billing details captured on the reservation (business guests)
+      gstin: reservation.guestGstin || undefined,
+      companyName: reservation.companyName || undefined,
+      companyAddress: reservation.companyAddress || undefined,
+    },
     reservation: {
       id: reservation.id,
       confirmationNumber: reservation.confirmationNumber,

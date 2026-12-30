@@ -2,6 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { NextResponse } from "next/server";
 import "@/lib/env"; // canonical .env — AUTH_SECRET must come from the file, not stale shell exports
 import { PLATFORM_ROLES, TEAM_INVITABLE_ROLES } from "@/lib/owner-roles";
+import { ensureAppSchema } from "@/lib/db-migrate";
 
 const secret = new TextEncoder().encode(
   process.env.AUTH_SECRET || "velurex-dev-secret-change-me-in-production"
@@ -237,6 +238,10 @@ export async function requireAuth(
   req: Request,
   roles?: Role[]
 ): Promise<{ session: Session } | { error: NextResponse }> {
+  // Every API route funnels through here, so the one-time additive schema
+  // migration is guaranteed to land before any query that selects the new
+  // columns (memoized — a no-op after the first call on each isolate).
+  await ensureAppSchema();
   const csrf = csrfGuard(req);
   if (csrf) return { error: csrf };
   const session = await getAuth(req);

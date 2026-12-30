@@ -15,7 +15,15 @@ export function InvoiceDoc({ inv }: { inv: InvoicePayload }) {
     <div className="max-w-3xl mx-auto text-sm">
       {/* Header */}
       <div className="flex flex-wrap justify-between gap-4 border-b-2 border-pine-700 pb-4">
-        <div className="min-w-0">
+        <div className="flex items-center gap-3 min-w-0">
+          {inv.hotel.photoUrl ? (
+            <img
+              src={inv.hotel.photoUrl}
+              alt={`${inv.hotel.name} logo`}
+              className="h-16 w-16 shrink-0 rounded-xl border border-line bg-panel object-contain"
+            />
+          ) : null}
+          <div className="min-w-0">
           <h2 className="font-display text-2xl font-semibold text-pine">{inv.hotel.name}</h2>
           <p className="text-xs text-muted-ink mt-1">
             {inv.hotel.address}{inv.hotel.address ? ", " : ""}{inv.hotel.city}{inv.hotel.state ? `, ${inv.hotel.state}` : ""}
@@ -25,6 +33,7 @@ export function InvoiceDoc({ inv }: { inv: InvoicePayload }) {
             {inv.hotel.phone ? <> · Phone: {inv.hotel.phone}</> : null}
             {inv.hotel.email ? <> · {inv.hotel.email}</> : null}
           </p>
+          </div>
         </div>
         <div className="sm:text-right">
           <p className="font-display text-lg font-semibold text-brass tracking-[0.2em]">TAX INVOICE</p>
@@ -43,6 +52,16 @@ export function InvoiceDoc({ inv }: { inv: InvoicePayload }) {
           <p className="text-xs text-muted-ink">{inv.billTo.phone}{inv.billTo.email ? ` · ${inv.billTo.email}` : ""}</p>
           {inv.billTo.idType && (
             <p className="text-xs text-muted-ink capitalize">{inv.billTo.idType} {inv.billTo.idNumber}</p>
+          )}
+          {(inv.billTo.gstin || inv.billTo.companyName) && (
+            <div className="mt-2 border-t border-dashed border-line pt-2">
+              <p className="field-label">GST Billing Details</p>
+              {inv.billTo.companyName && <p className="font-medium text-pine">{inv.billTo.companyName}</p>}
+              {inv.billTo.gstin && (
+                <p className="text-xs text-muted-ink">GSTIN: <b className="text-ink">{inv.billTo.gstin}</b></p>
+              )}
+              {inv.billTo.companyAddress && <p className="text-xs text-muted-ink">{inv.billTo.companyAddress}</p>}
+            </div>
           )}
         </div>
         <div className="sm:text-right">
