@@ -46,7 +46,32 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rese
       }
     : null;
 
-  const lineItems = items
+  // ── Full-stay invoicing ────────────────────────────────────────────────────
+  // The bill covers the ENTIRE stay: booked room accommodation (nights × rate,
+  // whether or not night audit has posted it to the folio yet) + everything
+  // already posted (food, laundry, bar…). Posted room charges are netted out of
+  // the projected line so the total never double-counts as nights post.
+  const postedRoomCharges = round2(
+    items.filter((i) => i.category === "room" || i.category === "no_show").reduce((s, i) => s + i.amount, 0)
+  );
+  const expectedRoomRent = round2(reservation.nights * reservation.nightlyRate);
+  const unpostedRoomRent = round2(Math.max(0, expectedRoomRent - postedRoomCharges));
+  const unpostedNights = reservation.nightlyRate > 0 ? Math.round((unpostedRoomRent / reservation.nightlyRate) * 100) / 100 : 0;
+
+  const roomLine = {
+    id: "room-stay",
+    date: reservation.checkIn,
+    category: "room",
+    description: `Room accommodation — ${reservation.room ? `Room ${reservation.room.number} · ` : ""}${reservation.nights} night(s) × ₹${reservation.nightlyRate.toLocaleString("en-IN")}`,
+    hsn: HSN_BY_CATEGORY.room,
+    qty: unpostedNights > 0 ? unpostedNights : reservation.nights,
+    rate: reservation.nightlyRate,
+    taxable: unpostedRoomRent,
+    gstRate: GST_BY_CATEGORY.room,
+    gstAmount: round2((unpostedRoomRent * GST_BY_CATEGORY.room) / 100),
+  };
+
+  const postedLines = items
     .filter((i) => i.category !== "discount")
     .map((i) => {
       const gstRate = GST_BY_CATEGORY[i.category] ?? 0;
@@ -65,11 +90,18 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rese
       };
     });
 
+  // Projected room line first, then posted charges (food, bar, laundry…).
+  const lineItems = unpostedRoomRent > 0 ? [roomLine, ...postedLines] : postedLines;
+
   const subtotal = round2(lineItems.reduce((s, li) => s + li.taxable, 0));
   const discountTotal = promoDiscount?.amount ?? 0;
-  // GST breakup with the discount netted per CGST §15 (shared helper)
+  // GST breakup with the discount netted per CGST §15 (shared helper) —
+  // includes the projected room accommodation for the full-stay total.
   const taxBreakup = buildTaxBreakup(
-    items.filter((i) => i.category !== "discount").map((i) => ({ category: i.category, amount: i.amount })),
+    [
+      ...items.filter((i) => i.category !== "discount").map((i) => ({ category: i.category, amount: i.amount })),
+      ...(unpostedRoomRent > 0 ? [{ category: "room", amount: unpostedRoomRent }] : []),
+    ],
     discountTotal
   );
 

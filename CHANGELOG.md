@@ -12,6 +12,16 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.17.0] — 2026-12-30 · Full Stay Bill
+
+### Changed — the bill now covers the ENTIRE stay (room + food = final total)
+- **What it looked like:** a guest pays a room advance (₹1,500 for 3 nights), orders food (₹80) — the invoice/bill showed only ₹80 of posted charges against ₹1,500 paid, reading as a −₹1,420 credit. The room accommodation itself never appeared until night audit posted it night-by-night.
+- **Now:** the bill and the GST tax invoice cover the **full stay** — Room accommodation (all booked nights × rate) + every posted food & service charge = the final total (₹1,500 + ₹80 = ₹1,580 in the example). Posted room charges are **netted against the projected room line** so the total is stable as night audit posts each night — never double-counted, never short.
+- **Paid vs due:** Paid shows what the guest has handed over; **Due** shows the remainder until the guest settles it (₹80 in the example), flipping to "Settled ₹0.00" once paid — and "Advance on file ₹X" if the guest overpaid. Make Payment pre-fills the remaining due.
+- The GST invoice (screen, print, download) carries the same full-stay totals with the legally required CGST/SGST breakup and a billing note explaining the upfront room billing. The group consolidated invoice shows "Advance on file" for credit folios too.
+
+---
+
 ## [2.16.1] — 2026-12-30 · Fair Folio
 
 ### Fixed — a paid room advance no longer reads as a negative balance

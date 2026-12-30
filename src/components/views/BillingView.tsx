@@ -223,7 +223,10 @@ function folioSplit(items: { category: string; amount: number }[], totals: { cha
   const advanceRemaining = round2(Math.max(0, advanceHeld - roomCharges));
   const foodDue = round2(Math.max(0, foodCharges - Math.max(0, totals.paid - advanceHeld)));
   const advanceOnFile = round2(Math.max(0, -totals.balance));
-  return { roomCharges, foodCharges, expectedRoomRent, advanceHeld, advanceRemaining, foodDue, advanceOnFile };
+  // The bill covers the FULL stay: booked room accommodation + posted extras.
+  const totalBill = round2(expectedRoomRent + foodCharges);
+  const due = round2(Math.max(0, totalBill - totals.paid));
+  return { roomCharges, foodCharges, expectedRoomRent, advanceHeld, advanceRemaining, foodDue, advanceOnFile, totalBill, due };
 }
 
 function errMessage(e: unknown): string {
@@ -853,8 +856,7 @@ export default function BillingView() {
     // positive, else the food & services due (the room advance on file is not
     // netted against food — see folioSplit).
     const split = folioSplit(detail.items.map((i) => ({ category: i.category, amount: i.amount })), detail.totals, detail.reservation.nights, detail.reservation.nightlyRate);
-    const due = detail.totals.balance > 0 ? detail.totals.balance : split.foodDue;
-    setPayAmount(String(Math.max(0, round2(due))));
+    setPayAmount(String(Math.max(0, round2(split.due))));
     setPayMethod("cash");
     setPayReference("");
     setPayOpen(true);
@@ -1601,37 +1603,29 @@ export default function BillingView() {
               </div>
 
               <div className="grid grid-cols-3 gap-2 mt-4">
+                {/* Full-stay bill: room accommodation for ALL nights + posted food & services */}
                 <div className="rounded-md border border-line bg-plaster/40 px-3 py-2">
-                  <p className="text-[11px] uppercase tracking-wider text-muted-ink">Charges</p>
-                  <p className="font-display font-semibold text-lg text-pine">{inr(detail.totals.charges, { decimals: true })}</p>
+                  <p className="text-[11px] uppercase tracking-wider text-muted-ink">Total bill</p>
+                  <p className="font-display font-semibold text-lg text-pine">{inr(split ? split.totalBill : detail.totals.charges, { decimals: true })}</p>
+                  <p className="text-[10.5px] text-muted-ink">
+                    Room {inr(split?.expectedRoomRent ?? 0)} · Food {inr(split?.foodCharges ?? 0)}
+                  </p>
                 </div>
                 <div className="rounded-md border border-ok/40 bg-ok/10 px-3 py-2">
                   <p className="text-[11px] uppercase tracking-wider text-muted-ink">Paid</p>
                   <p className="font-display font-semibold text-lg text-ok">{inr(detail.totals.paid, { decimals: true })}</p>
                 </div>
-                <div className={cn("rounded-md border px-3 py-2", detail.totals.balance > 0 ? "border-warn/40 bg-warn/10" : "border-ok/40 bg-ok/10")}>
-                  {detail.totals.balance < 0 ? (
-                    <>
-                      {/* Room advance not yet consumed by posted room rent — never
-                          show it as a negative "balance due". */}
-                      <p className="text-[11px] uppercase tracking-wider text-muted-ink">Advance on file</p>
-                      <p className="font-display font-semibold text-lg text-ok">
-                        {inr(split ? split.advanceOnFile : -detail.totals.balance, { decimals: true })}
-                      </p>
-                      {split && split.foodDue > 0 && (
-                        <p className="text-[10.5px] text-warn">Food &amp; services due {inr(split.foodDue, { decimals: true })}</p>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <p className="text-[11px] uppercase tracking-wider text-muted-ink">Balance due</p>
-                      <p className={cn("font-display font-semibold text-lg", detail.totals.balance > 0 ? "text-warn" : "text-ok")}>
-                        {inr(detail.totals.balance, { decimals: true })}
-                      </p>
-                      {split && split.foodDue > 0 && (
-                        <p className="text-[10.5px] text-warn">incl. food &amp; services {inr(split.foodDue, { decimals: true })}</p>
-                      )}
-                    </>
+                <div className={cn("rounded-md border px-3 py-2", (split ? split.due : detail.totals.balance) > 0 ? "border-warn/40 bg-warn/10" : "border-ok/40 bg-ok/10")}>
+                  <p className="text-[11px] uppercase tracking-wider text-muted-ink">
+                    {(split ? split.due : 0) <= 0 && detail.totals.balance < 0 ? "Advance on file" : "Due"}
+                  </p>
+                  <p className={cn("font-display font-semibold text-lg", (split ? split.due : 0) > 0 ? "text-warn" : "text-ok")}>
+                    {detail.totals.balance < 0 && (split ? split.due : 0) <= 0
+                      ? inr(-detail.totals.balance, { decimals: true })
+                      : inr(split ? split.due : 0, { decimals: true })}
+                  </p>
+                  {split && split.foodDue > 0 && (
+                    <p className="text-[10.5px] text-warn">Food &amp; services due {inr(split.foodDue, { decimals: true })}</p>
                   )}
                 </div>
               </div>
@@ -1722,16 +1716,23 @@ export default function BillingView() {
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                     <p className="text-xs text-muted-ink">
-                      {detail.items.length} line item{detail.items.length === 1 ? "" : "s"} · charges − payments = balance
-                      {split && split.foodDue > 0 && (
-                        <span className="text-warn"> · Food &amp; services due {inr(split.foodDue, { decimals: true })}</span>
+                      {detail.items.length} posted line item{detail.items.length === 1 ? "" : "s"}
+                      {split && (
+                        <> · Total bill {inr(split.totalBill, { decimals: true })} = Room {inr(split.expectedRoomRent, { decimals: true })} + Food {inr(split.foodCharges, { decimals: true })}</>
                       )}
                       {split && detail.totals.balance < 0 && (
                         <span className="text-ok"> · Room advance on file {inr(split.advanceOnFile, { decimals: true })}</span>
                       )}
                     </p>
                     <p className="text-sm text-muted-ink">
-                      {detail.totals.balance < 0 ? (
+                      {split && split.due > 0 ? (
+                        <>
+                          Due{" "}
+                          <span className={cn("font-display text-xl font-semibold ml-1 text-warn")}>
+                            {inr(split.due, { decimals: true })}
+                          </span>
+                        </>
+                      ) : detail.totals.balance < 0 ? (
                         <>
                           Advance on file{" "}
                           <span className="font-display text-xl font-semibold text-ok ml-1">
@@ -1740,10 +1741,8 @@ export default function BillingView() {
                         </>
                       ) : (
                         <>
-                          Balance due{" "}
-                          <span className={cn("font-display text-xl font-semibold ml-1", detail.totals.balance > 0 ? "text-warn" : "text-ok")}>
-                            {inr(detail.totals.balance, { decimals: true })}
-                          </span>
+                          Settled{" "}
+                          <span className="font-display text-xl font-semibold text-ok ml-1">₹0.00</span>
                         </>
                       )}
                     </p>

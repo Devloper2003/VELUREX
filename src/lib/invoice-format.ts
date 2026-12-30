@@ -76,6 +76,12 @@ export function esc(s: string): string {
  */
 export function invoiceNotes(inv: InvoicePayload): string[] {
   const notes: string[] = [];
+  const roomStayLine = inv.lineItems.find((li) => li.description.startsWith("Room accommodation"));
+  if (roomStayLine && roomStayLine.taxable > 0) {
+    notes.push(
+      "This invoice covers the entire stay — room accommodation for all nights is billed upfront. Charges posted to the folio by night audit are netted against this line, so nothing is double-counted."
+    );
+  }
   if (inv.promoDiscount) {
     notes.push(
       `Promotional discount ${inv.promoDiscount.code} applied (−${money2(inv.discountTotal)}). GST is computed on the discounted taxable value.`

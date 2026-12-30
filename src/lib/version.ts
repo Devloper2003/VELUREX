@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.16.1";
+export const APP_VERSION = "2.17.0";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Fair Folio";
+export const APP_RELEASE_CODENAME = "Full Stay Bill";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,16 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.17.0",
+    date: "2026-12-30",
+    codename: "Full Stay Bill",
+    highlights: [
+      "The bill now covers the ENTIRE stay: room accommodation for all booked nights (room ₹ + food ₹ = final total) is invoiced upfront — not just what night audit has posted so far. Posted folio charges are netted against the projected room line, so nothing double-counts as nights post",
+      "Billing & Folio header now reads Total bill ₹X / Paid ₹Y / Due ₹Z — e.g. room ₹1,500 + food ₹80 = ₹1,580 total, paid ₹1,500, due ₹80 until the guest settles it; the GST tax invoice (screen + print/download) shows the same full-stay totals with the legally required GST breakup",
+      "Make Payment pre-fills the remaining due; a settled folio shows Settled ₹0.00, an overpaid one shows Advance on file",
+    ],
+  },
   {
     version: "2.16.1",
     date: "2026-12-30",
