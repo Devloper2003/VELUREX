@@ -12,6 +12,19 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.16.0] — 2026-12-30 · One Click Connect
+
+### Added — Google Business Profile is now PLATFORM-WIDE (owner console)
+- The software owner saves Velurex's **own Google OAuth client once** in the owner console (**Integrations → Google Business Profile — platform connection**): Client ID, Client Secret (encrypted at rest) and an optional redirect-URI override, with the exact redirect URI to register in Google Cloud shown right on the card (copy button included).
+- From then on **every hotel tenant connects with a plain "Connect with Google" click** — Google shows "Velurex HMS wants to access your Business Profile", the hotel signs in with the account that manages its listing, and reviews/rating/replies go live. No Google Cloud setup, no per-hotel configuration.
+- Resolution order per property: its **own** per-tenant client (if saved, v2.15.0 self-service) → the **platform client** (this release) → the `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` environment (original fallback). Status, source and a masked client preview are shown on the owner card; Clear removes the platform client and falls back.
+
+### Fixed — CRITICAL: encrypted platform settings were silently broken
+- `setPlatformSetting` stored sensitive values **as plaintext** while flagging the row `encrypted` — but `getPlatformSetting` decrypts on read, so every encrypted platform setting round-tripped to **null**: Razorpay key secret, WhatsApp token, SMTP password — and the Google OAuth client secret — were unusable even when "saved" from the owner console.
+- Sensitive values are now truly **AES-256-GCM encrypted at rest** and read back correctly. Any previously saved sensitive setting should be re-saved once from the owner console to migrate it into the encrypted format.
+
+---
+
 ## [2.15.0] — 2026-12-30 · Front Desk Plus
 
 ### Added — OTA bookings say where they came from

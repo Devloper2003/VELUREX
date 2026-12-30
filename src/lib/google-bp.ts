@@ -14,15 +14,19 @@ import { encryptJSON, decryptJSON } from "@/lib/crypto";
  * the location's reviews straight from the Google Business Profile APIs, so
  * the dashboard shows what Google shows right now.
  *
- * Credentials come from EITHER source, tenant config first:
+ * Credentials come from the FIRST of three sources, tenant config first:
  *   1. Per-tenant OAuth app — saved in Settings → Google Business Profile
  *      (Client ID + Secret), stored AES-256-GCM encrypted in
  *      Property.googleClientConfig. Lets every hotel connect its own listing
- *      without the platform owner touching worker secrets.
- *   2. Platform environment: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
- *      (`wrangler secret put`) — the fallback for the whole deployment.
- *   GOOGLE_BP_REDIRECT_URI (optional; defaults to
- *      <origin>/api/settings/google/callback)
+ *      under its own branding.
+ *   2. PLATFORM-WIDE OAuth app — saved by the software owner in the platform
+ *      console (Integrations → Google Business Profile), stored in
+ *      PlatformSetting (secret encrypted). One configuration → every hotel
+ *      tenant connects with a plain "Connect with Google" click.
+ *   3. Platform environment: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+ *      (`wrangler secret put`) — the original bootstrap fallback.
+ *   Redirect URI resolution mirrors that order (GOOGLE_BP_REDIRECT_URI env is
+ *   still honoured; the dashboard value wins).
  */
 
 /**
@@ -117,7 +121,8 @@ export const GOOGLE_SETUP_HINT =
 
 /**
  * Resolve the Google OAuth client for a tenant — its own saved credentials
- * first, then the platform environment. Null when neither is configured.
+ * first, then the platform-wide client (owner console), then the platform
+ * environment. Null when none is configured.
  */
 export async function resolveGoogleClient(propertyId: string): Promise<GoogleClientCreds | null> {
   try {
@@ -128,8 +133,10 @@ export async function resolveGoogleClient(propertyId: string): Promise<GoogleCli
     const cfg = decryptJSON<{ clientId?: string; clientSecret?: string }>(row?.googleClientConfig);
     if (cfg?.clientId && cfg?.clientSecret) return { clientId: cfg.clientId, clientSecret: cfg.clientSecret };
   } catch {
-    // unreadable/damaged config — fall through to the environment
+    // unreadable/damaged config — fall through to the platform client
   }
+  const platform = await getPlatformGoogleClient();
+  if (platform) return platform;
   if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
     return { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET };
   }
@@ -160,6 +167,89 @@ export async function hasTenantGoogleClient(propertyId: string): Promise<boolean
   }
 }
 
+// ── Platform-wide OAuth client (software owner console → Integrations) ──────
+
+const PLATFORM_KEY_CLIENT_ID = "google_oauth_client_id";
+const PLATFORM_KEY_CLIENT_SECRET = "google_oauth_client_secret";
+const PLATFORM_KEY_REDIRECT_URI = "google_bp_redirect_uri";
+
+/** The redirect URI tenants/platform must register in their Google Cloud client. */
+export function defaultRedirectUri(origin: string): string {
+  return `${origin}/api/settings/google/callback`;
+}
+
+/** Save (or update) the PLATFORM-WIDE Google OAuth client from the owner console. */
+export async function savePlatformGoogleClient(
+  clientId: string,
+  clientSecret: string,
+  redirectUri: string | undefined,
+  updatedBy: string
+): Promise<void> {
+  const { setPlatformSetting } = await import("@/lib/platform");
+  await setPlatformSetting(PLATFORM_KEY_CLIENT_ID, clientId.trim(), { updatedBy });
+  await setPlatformSetting(PLATFORM_KEY_CLIENT_SECRET, clientSecret.trim(), { encrypted: true, updatedBy });
+  if (redirectUri !== undefined) {
+    const uri = redirectUri.trim();
+    if (uri) await setPlatformSetting(PLATFORM_KEY_REDIRECT_URI, uri, { updatedBy });
+    else await clearPlatformGoogleRedirectUri();
+  }
+}
+
+/** Remove the platform-wide client (falls back to environment variables). */
+export async function clearPlatformGoogleClient(): Promise<void> {
+  await db.platformSetting.deleteMany({
+    where: { key: { in: [PLATFORM_KEY_CLIENT_ID, PLATFORM_KEY_CLIENT_SECRET] } },
+  });
+}
+
+async function clearPlatformGoogleRedirectUri(): Promise<void> {
+  await db.platformSetting.deleteMany({ where: { key: PLATFORM_KEY_REDIRECT_URI } });
+}
+
+/** Read the platform-wide client (decrypted secret). Null when not saved. */
+export async function getPlatformGoogleClient(): Promise<GoogleClientCreds | null> {
+  try {
+    const { getPlatformSetting } = await import("@/lib/platform");
+    const [clientId, clientSecret] = await Promise.all([
+      getPlatformSetting(PLATFORM_KEY_CLIENT_ID),
+      getPlatformSetting(PLATFORM_KEY_CLIENT_SECRET),
+    ]);
+    if (clientId && clientSecret) return { clientId, clientSecret };
+  } catch {
+    // platform settings unavailable — fall through
+  }
+  return null;
+}
+
+/** The platform-wide redirect URI override saved from the console (if any). */
+export async function getPlatformRedirectUri(): Promise<string | null> {
+  try {
+    const { getPlatformSetting } = await import("@/lib/platform");
+    return await getPlatformSetting(PLATFORM_KEY_REDIRECT_URI);
+  } catch {
+    return null;
+  }
+}
+
+/** Which source will provide the OAuth client for this property? */
+export type GoogleConfigSource = "tenant" | "platform" | "env" | "none";
+
+export async function googleConfigSource(propertyId: string): Promise<GoogleConfigSource> {
+  try {
+    const row = await db.property.findUnique({
+      where: { id: propertyId },
+      select: { googleClientConfig: true },
+    });
+    const cfg = decryptJSON<{ clientId?: string; clientSecret?: string }>(row?.googleClientConfig);
+    if (cfg?.clientId && cfg?.clientSecret) return "tenant";
+  } catch {
+    // ignore
+  }
+  if (await getPlatformGoogleClient()) return "platform";
+  if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) return "env";
+  return "none";
+}
+
 /** Decode the email out of an id_token (JWT) without trusting anything else. */
 function idTokenEmail(idToken: string | undefined): string | undefined {
   if (!idToken) return undefined;
@@ -177,8 +267,8 @@ function b64url(buf: Buffer) {
   return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-export function redirectUri(origin: string): string {
-  return process.env.GOOGLE_BP_REDIRECT_URI || `${origin}/api/settings/google/callback`;
+export function redirectUri(origin: string, platformOverride?: string | null): string {
+  return platformOverride || process.env.GOOGLE_BP_REDIRECT_URI || `${origin}/api/settings/google/callback`;
 }
 
 export function stateCookieOptions(maxAge = STATE_TTL_MS / 1000) {
@@ -225,9 +315,10 @@ export async function startOAuth(input: {
     exp: Date.now() + STATE_TTL_MS,
   } satisfies StoredState);
 
+  const platformRedirect = await getPlatformRedirectUri();
   const url = new URL(AUTH_URL);
   url.searchParams.set("client_id", creds.clientId);
-  url.searchParams.set("redirect_uri", redirectUri(input.origin));
+  url.searchParams.set("redirect_uri", redirectUri(input.origin, platformRedirect));
   url.searchParams.set("response_type", "code");
   url.searchParams.set("scope", GOOGLE_BP_SCOPES);
   url.searchParams.set("access_type", "offline"); // ask for a refresh token
@@ -293,11 +384,12 @@ export async function exchangeCode(input: {
 }): Promise<TokenResult> {
   const creds = await resolveGoogleClient(input.propertyId);
   if (!creds) return { ok: false, status: 501, message: `Google OAuth client is not configured. ${GOOGLE_SETUP_HINT}` };
+  const platformRedirect = await getPlatformRedirectUri();
   return googleForm(TOKEN_URL, {
     code: input.code,
     client_id: creds.clientId,
     client_secret: creds.clientSecret,
-    redirect_uri: redirectUri(input.origin),
+    redirect_uri: redirectUri(input.origin, platformRedirect),
     grant_type: "authorization_code",
     code_verifier: input.verifier,
   });

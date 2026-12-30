@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.15.0";
+export const APP_VERSION = "2.16.0";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Front Desk Plus";
+export const APP_RELEASE_CODENAME = "One Click Connect";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,15 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.16.0",
+    date: "2026-12-30",
+    codename: "One Click Connect",
+    highlights: [
+      "Google Business Profile is now PLATFORM-WIDE: the software owner saves Velurex's own OAuth client once in the owner console (Integrations → Google Business Profile) and every hotel tenant connects with a plain Connect click — no Google Cloud setup, no per-hotel config. Resolution order per property: own client → platform client → environment",
+      "CRITICAL platform-settings fix: setPlatformSetting stored sensitive values as plaintext while flagging them encrypted, so every read (which decrypts) returned null — Razorpay secret, WhatsApp token, SMTP pass and the Google client secret were silently unusable. Values are now truly encrypted at rest (AES-256-GCM) and round-trip correctly",
+    ],
+  },
   {
     version: "2.15.0",
     date: "2026-12-30",

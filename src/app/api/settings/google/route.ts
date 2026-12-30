@@ -5,6 +5,8 @@ import { logActivity } from "@/lib/business";
 import { emitRealtime } from "@/lib/realtime-server";
 import {
   ensureAccessToken,
+  getPlatformRedirectUri,
+  redirectUri,
   resolveGoogleClient,
   saveGoogleClientConfig,
   GOOGLE_SETUP_HINT,
@@ -37,8 +39,10 @@ import type { GoogleLocation, GoogleProfile, GoogleReview } from "@/lib/google-b
  */
 export const dynamic = "force-dynamic";
 
-function redirectUriFor(req: NextRequest): string {
-  return process.env.GOOGLE_BP_REDIRECT_URI || `${req.nextUrl.origin}/api/settings/google/callback`;
+async function redirectUriFor(req: NextRequest): Promise<string> {
+  // Platform console override → GOOGLE_BP_REDIRECT_URI env → origin-derived.
+  const platformRedirect = await getPlatformRedirectUri();
+  return redirectUri(req.nextUrl.origin, platformRedirect);
 }
 
 type LiveSnapshot = {
@@ -180,7 +184,7 @@ export async function POST(req: NextRequest) {
       action: "GOOGLE_CLIENT_SAVED", entity: "Property", entityId: propertyId,
       details: `Google OAuth client saved (${clientId.slice(0, 12)}…) — connect flow now uses this hotel's own app`,
     });
-    return NextResponse.json({ ok: true, configured: true, redirectUri: redirectUriFor(req) });
+    return NextResponse.json({ ok: true, configured: true, redirectUri: await redirectUriFor(req) });
   }
 
   if (!action || !["connect", "disconnect", "sync", "select-location"].includes(action)) {

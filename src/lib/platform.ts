@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { decryptJSON } from "@/lib/crypto";
+import { decryptJSON, encryptJSON } from "@/lib/crypto";
 
 /**
  * Platform-side helpers: audit trail, settings, invoice numbering.
@@ -47,10 +47,17 @@ export async function setPlatformSetting(key: string, value: string, o?: {
   encrypted?: boolean;
   updatedBy?: string;
 }) {
+  // CRITICAL FIX (v2.15.0): sensitive values are now actually ENCRYPTED at rest.
+  // The old implementation stored the RAW value with encrypted=true — the flag
+  // said "encrypted" while the bytes were plaintext, and every read
+  // (getPlatformSetting decrypts) came back null, silently breaking any
+  // consumer of encrypted platform settings (Razorpay secret, WhatsApp token,
+  // SMTP pass, and the Google OAuth client secret).
+  const stored = o?.encrypted ? encryptJSON({ v: value }) : value;
   await db.platformSetting.upsert({
     where: { key },
-    create: { key, value, encrypted: o?.encrypted ?? false, updatedBy: o?.updatedBy ?? "" },
-    update: { value, encrypted: o?.encrypted ?? false, updatedBy: o?.updatedBy ?? "" },
+    create: { key, value: stored, encrypted: o?.encrypted ?? false, updatedBy: o?.updatedBy ?? "" },
+    update: { value: stored, encrypted: o?.encrypted ?? false, updatedBy: o?.updatedBy ?? "" },
   });
 }
 
