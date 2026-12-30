@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { GST_BY_CATEGORY, HSN_BY_CATEGORY, buildTaxBreakup, round2 } from "@/app/api/invoice/_shared";
+import { invoiceNumberFor } from "@/lib/invoice-number";
 
 /**
  * GET /api/invoice/[reservationId] — GST tax invoice payload.
@@ -110,8 +111,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rese
   const grandTotal = round2(taxableTotal + totalTax);
   const paid = round2(reservation.paidAmount);
 
+  // Hotel-managed GST invoice series: allocated once per reservation (stable
+  // afterwards — previews never burn numbers) from the property's prefix +
+  // running counter, both managed by the hotel owner in Settings.
+  const invoiceNo = await invoiceNumberFor(propertyId, reservationId);
+
   return NextResponse.json({
-    invoiceNo: `INV-${reservation.confirmationNumber}`,
+    invoiceNo,
     date: new Date().toISOString(),
     hotel: reservation.property,
     billTo: {

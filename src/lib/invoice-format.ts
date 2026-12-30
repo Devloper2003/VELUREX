@@ -108,7 +108,7 @@ export function invoiceHtml(inv: InvoicePayload): string {
     .map(
       (li, i) => `<tr>
         <td>${i + 1}</td>
-        <td><b>${esc(li.description)}</b><br/><span class="dim">${esc(CATEGORY_LABELS[li.category] ?? li.category)} · ${new Date(li.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}</span></td>
+        <td><b>${esc(li.description.replace(/^POS [A-Za-z0-9-]+ — /, ""))}</b><br/><span class="dim">${esc(CATEGORY_LABELS[li.category] ?? li.category)} · ${new Date(li.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}</span></td>
         <td>${esc(li.hsn)}</td>
         <td class="r">${li.qty % 1 === 0 ? li.qty : li.qty.toFixed(2)}</td>
         <td class="r">${money2(li.rate)}</td>

@@ -89,6 +89,8 @@ interface PropertyConfig {
   googleProfile: GoogleProfile | null;
   noShowPercent: number;
   auditCutoffHour: number;
+  invoicePrefix: string;
+  invoiceNextNumber: number;
   pricingEnabled: boolean;
   occupancyThreshold: number;
   rateIncreasePercent: number;
@@ -184,7 +186,7 @@ const PROPERTY_TYPES = ["Hotel", "Resort", "Serviced Apartments", "Boutique Stay
 const BUSINESS_CATEGORIES = ["Luxury Hotel", "Premium Hotel", "Midscale Hotel", "Economy Hotel", "Heritage Property", "Boutique Property"];
 
 const emptyProperty: PropertyConfig = {
-  id: "", name: "", address: "", city: "", gstin: "", phone: "", email: "",
+  id: "", name: "", address: "", city: "", gstin: "", phone: "", email: "", invoicePrefix: "INV", invoiceNextNumber: 1,
   propertyType: "Hotel", businessCategory: "Luxury Hotel", photoUrl: "", googleProfile: null,
   noShowPercent: 100, auditCutoffHour: 14, pricingEnabled: true,
   occupancyThreshold: 80, rateIncreasePercent: 10, businessDate: "",
@@ -363,6 +365,8 @@ export default function SettingsView() {
           address: form.address,
           city: form.city,
           gstin: form.gstin,
+          invoicePrefix: form.invoicePrefix,
+          invoiceNextNumber: Number(form.invoiceNextNumber) || 1,
           phone: form.phone,
           email: form.email,
           propertyType: form.propertyType,
@@ -976,6 +980,39 @@ export default function SettingsView() {
               <div>
                 <label className="field-label">GSTIN</label>
                 <input className="field uppercase" value={form.gstin} disabled={!isAdmin} onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })} />
+              </div>
+
+              {/* Invoice number series — hotel's own GST invoice numbering */}
+              <div className="rounded-md border border-dashed border-pine-700/40 bg-pine-100/30 px-3 py-2.5">
+                <p className="field-label flex items-center gap-1 !mb-0">
+                  <ReceiptIndianRupee className="h-3.5 w-3.5 text-pine-700" /> Invoice Number Series
+                </p>
+                <p className="text-[11px] text-muted-ink mt-1">
+                  Your GST invoices are numbered <b className="text-ink">{(form.invoicePrefix || "INV").toUpperCase()}-{String(form.invoiceNextNumber || 1).padStart(4, "0")}</b>, then {String(form.invoiceNextNumber || 1).padStart(4, "0")} + 1, + 2 … automatically for every folio. Set the prefix and where the series starts (useful if you are continuing an existing register).
+                </p>
+                <div className="grid sm:grid-cols-2 gap-3 mt-2">
+                  <div>
+                    <label className="field-label">Series prefix</label>
+                    <input
+                      className="field uppercase font-mono text-[13px]"
+                      value={form.invoicePrefix}
+                      disabled={!isAdmin}
+                      maxLength={12}
+                      onChange={(e) => setForm({ ...form, invoicePrefix: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "") })}
+                      placeholder="e.g. RK or INV"
+                    />
+                  </div>
+                  <div>
+                    <label className="field-label">Next invoice number</label>
+                    <input
+                      type="number" min={1} className="field font-mono text-[13px]"
+                      value={form.invoiceNextNumber}
+                      disabled={!isAdmin}
+                      onChange={(e) => setForm({ ...form, invoiceNextNumber: Number(e.target.value) || 1 })}
+                    />
+                  </div>
+                </div>
+                <p className="text-[11px] text-muted-ink mt-2">Every reservation&apos;s invoice is numbered once and stays the same on re-print, download and WhatsApp/email copies.</p>
               </div>
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>

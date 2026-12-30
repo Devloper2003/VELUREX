@@ -27,6 +27,8 @@ function propertyPayload(p: {
   occupancyThreshold: number;
   rateIncreasePercent: number;
   businessDate: Date;
+  invoicePrefix: string;
+  invoiceNextNumber: number;
 }) {
   // Client-safe Google profile — the encrypted OAuth tokens never leave the server.
   const google = publicProfile(parseProfile(p.googleProfile));
@@ -49,6 +51,8 @@ function propertyPayload(p: {
     occupancyThreshold: p.occupancyThreshold,
     rateIncreasePercent: p.rateIncreasePercent,
     businessDate: p.businessDate,
+    invoicePrefix: p.invoicePrefix,
+    invoiceNextNumber: p.invoiceNextNumber,
   };
 }
 
@@ -150,6 +154,20 @@ export async function PUT(req: NextRequest) {
     }
     data.auditCutoffHour = v;
     if (v !== property.auditCutoffHour) changed.push("auditCutoffHour");
+  }
+  // Hotel-managed GST invoice number series (prefix + running counter).
+  if (body.invoicePrefix !== undefined) {
+    const v = String(body.invoicePrefix).trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 12);
+    data.invoicePrefix = v || "INV";
+    if (data.invoicePrefix !== property.invoicePrefix) changed.push("invoicePrefix");
+  }
+  if (body.invoiceNextNumber !== undefined) {
+    const v = Number(body.invoiceNextNumber);
+    if (!Number.isInteger(v) || v < 1) {
+      return NextResponse.json({ error: "Next invoice number must be a whole number of 1 or more" }, { status: 400 });
+    }
+    data.invoiceNextNumber = v;
+    if (v !== property.invoiceNextNumber) changed.push("invoiceNextNumber");
   }
 
   if (Object.keys(data).length === 0) {

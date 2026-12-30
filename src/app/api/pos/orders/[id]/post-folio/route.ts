@@ -68,7 +68,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const hasFnb = order.items.some((i) => i.menuItem && i.menuItem.category !== "bar");
   const category = hasBar && !hasFnb ? "bar" : "fnb";
 
-  // Item summary: first 2 item names + total qty.
+  // Item summary: first 2 item names + total qty. The POS order number is NOT
+  // part of the description — the folio item keeps a clean food description on
+  // invoices (the order link is preserved separately via posOrderId).
   const totalQty = order.items.reduce((s, i) => s + i.qty, 0);
   const names = order.items.slice(0, 2).map((i) => `${i.qty}× ${i.name}`).join(", ");
   const summary = `${names}${order.items.length > 2 ? ` +${order.items.length - 2} more` : ""} — ${totalQty} item${totalQty === 1 ? "" : "s"}`;
@@ -79,7 +81,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       reservationId: reservation.id,
       guestId: reservation.guestId,
       category,
-      description: `POS ${order.orderNumber} — ${summary}`,
+      description: summary,
       qty: 1,
       rate: order.totalAmount,
       amount: order.totalAmount,

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { GST_BY_CATEGORY, HSN_BY_CATEGORY, buildTaxBreakup, round2 } from "@/app/api/invoice/_shared";
+import { invoiceNumberFor } from "@/lib/invoice-number";
 
 /**
  * GET /api/groups/[code]/invoice — consolidated GST tax invoice for a group.
@@ -43,8 +44,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ code
   ]);
 
   const first = members[0];
-  // Avoid the "INV-GRP-GRP-…" stutter when the group code already starts with GRP-
-  const invoiceNo = /^GRP-/i.test(groupCode) ? `INV-${groupCode}` : `INV-GRP-${groupCode}`;
+  // The consolidated group invoice draws ONE number from the property's series
+  // (stable — allocated against the group's master/payer reservation, or the
+  // first member when no master is designated).
+  const seriesOwner = members.find((m) => m.groupMaster) ?? first;
+  const invoiceNo = await invoiceNumberFor(propertyId, seriesOwner.id);
   const master = members.find((m) => m.groupMaster) ?? null;
 
   const rooms = members.map((m) => {

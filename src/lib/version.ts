@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.17.0";
+export const APP_VERSION = "2.18.0";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Full Stay Bill";
+export const APP_RELEASE_CODENAME = "Own The Series";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,16 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.18.0",
+    date: "2026-12-30",
+    codename: "Own The Series",
+    highlights: [
+      "Invoice numbers are now the HOTEL'S OWN SERIES: set the prefix (RK, VXL, INV…) and the starting number in Settings → GST & Legal — every GST invoice is numbered prefix-0001, prefix-0002 … in sequence, and the number stays the same on re-print, download and WhatsApp/email copies",
+      "Food charges on invoices read clean — the POS order reference (POS ORD-xxxx) no longer prints in the description; the order link is kept internally",
+      "Allocation is race-safe (atomic counter bump in Postgres) and burned numbers are impossible: a reservation's invoice number is assigned once and stored",
+    ],
+  },
   {
     version: "2.17.0",
     date: "2026-12-30",

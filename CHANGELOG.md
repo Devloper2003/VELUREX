@@ -12,6 +12,18 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.18.0] — 2026-12-30 · Own The Series
+
+### Added — the hotel's own GST invoice number series, managed from Settings
+- GST invoices were numbered `INV-<confirmation#>` — opaque and outside the hotel's control. Now every property owns a **series**: a **prefix** and a **running number**, set in **Settings → GST & Legal → Invoice Number Series** (e.g. prefix `RK`, next number `51` → the next GST invoice is **RK-0051**, then RK-0052…). The card shows a live preview of the next number, so a hotel continuing an existing register can start the counter wherever it left off.
+- Allocation is **race-safe** — the counter bumps atomically inside Postgres (`UPDATE … RETURNING`) — and a reservation's invoice number is **assigned once and stored on the reservation**: re-opening, printing, downloading or emailing the bill never burns or changes the number.
+- Additive columns (`Property.invoicePrefix`, `Property.invoiceNextNumber`, `Reservation.invoiceNo`) apply themselves at runtime via the idempotent runtime migration — no manual DB step.
+
+### Fixed — food charges read clean on invoices
+- POS-to-folio charges printed as `POS ORD-67508224 — 1× Pyaj Pakode…` — the internal order reference cluttered the guest's invoice. New postings describe only the food ("1× Pyaj Pakode (10 pcs.), 1× Masala Papad — 2 items"); the order link stays internal (`FolioItem.posOrderId`), and already-posted items are stripped of the prefix at invoice render too.
+
+---
+
 ## [2.17.0] — 2026-12-30 · Full Stay Bill
 
 ### Changed — the bill now covers the ENTIRE stay (room + food = final total)

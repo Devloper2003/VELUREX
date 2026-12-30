@@ -98,7 +98,7 @@ export function InvoiceDoc({ inv }: { inv: InvoicePayload }) {
             <tr key={li.id} className="border-b border-line/70 align-top">
               <td className="py-2 text-xs text-muted-ink">{idx + 1}</td>
               <td className="py-2">
-                <span className="font-medium">{li.description}</span>
+                <span className="font-medium">{li.description.replace(/^POS [A-Za-z0-9-]+ — /, "")}</span>
                 <span className="block text-[11px] text-muted-ink">
                   {CATEGORY_LABELS[li.category] ?? li.category} · {fmtDateShort(li.date)}
                 </span>
