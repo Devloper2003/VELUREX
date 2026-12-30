@@ -195,6 +195,37 @@ const METHOD_BADGE: Record<string, string> = {
   razorpay: "border-warn/40 bg-warn/10 text-warn",
 };
 
+/**
+ * Category-aware folio balance presentation.
+ *
+ * A room advance (paid at booking) must NOT be netted against food charges —
+ * the guest's advance is understood as room money, so the food bill reads as
+ * its own DUE even while an advance sits on the folio:
+ *
+ *   R = room charges posted so far        (room / no_show categories)
+ *   F = food & other service charges      (fnb, bar, laundry, misc)
+ *   P = payments received                 (the ledger total)
+ *   advanceHeld    = min(P, expectedRoomRent)  — the advance is reserved for rent
+ *   advanceLeft    = advanceHeld − R           — still unconsumed by posted nights
+ *   foodDue        = F − max(0, P − advanceHeld) — payments beyond the room
+ *                    advance settle food; the advance itself never does
+ *   advanceOnFile  = max(0, −ledger balance)   — what the guest overpaid overall
+ *
+ * The ledger `balance` (charges − payments) stays the single source of truth —
+ * this is a presentation layer over it.
+ */
+function folioSplit(items: { category: string; amount: number }[], totals: { charges: number; paid: number; balance: number }, nights: number, nightlyRate: number) {
+  const ROOM_CATS = new Set(["room", "no_show"]);
+  const roomCharges = round2(items.filter((i) => ROOM_CATS.has(i.category)).reduce((s, i) => s + i.amount, 0));
+  const foodCharges = round2(items.filter((i) => !ROOM_CATS.has(i.category) && i.category !== "discount" && i.category !== "tax").reduce((s, i) => s + i.amount, 0));
+  const expectedRoomRent = Math.max(0, round2(nights * nightlyRate));
+  const advanceHeld = Math.min(totals.paid, expectedRoomRent);
+  const advanceRemaining = round2(Math.max(0, advanceHeld - roomCharges));
+  const foodDue = round2(Math.max(0, foodCharges - Math.max(0, totals.paid - advanceHeld)));
+  const advanceOnFile = round2(Math.max(0, -totals.balance));
+  return { roomCharges, foodCharges, expectedRoomRent, advanceHeld, advanceRemaining, foodDue, advanceOnFile };
+}
+
 function errMessage(e: unknown): string {
   return e instanceof Error ? e.message : "Something went wrong";
 }
@@ -295,7 +326,9 @@ function groupInvoiceHtml(gi: GroupInvoicePayload): string {
         <tr><td>Total GST</td><td class="r">${money2(gi.totalTax)}</td></tr>
         <tr><td>Grand Total</td><td class="r">${money2(gi.grandTotal)}</td></tr>
         <tr><td>Total Paid</td><td class="r">${money2(gi.paid)}</td></tr>
-        <tr class="grand"><td>Balance Due</td><td class="r">${money2(gi.balance)}</td></tr>
+        ${gi.balance < 0
+          ? `<tr class="grand"><td>Advance on file</td><td class="r">${money2(-gi.balance)}</td></tr>`
+          : `<tr class="grand"><td>Balance Due</td><td class="r">${money2(gi.balance)}</td></tr>`}
       </table>
     </div>
   </div>
@@ -816,7 +849,12 @@ export default function BillingView() {
 
   function openPayment() {
     if (!detail) return;
-    setPayAmount(String(Math.max(0, round2(detail.totals.balance))));
+    // Default the amount to what is actually due: the ledger balance when
+    // positive, else the food & services due (the room advance on file is not
+    // netted against food — see folioSplit).
+    const split = folioSplit(detail.items.map((i) => ({ category: i.category, amount: i.amount })), detail.totals, detail.reservation.nights, detail.reservation.nightlyRate);
+    const due = detail.totals.balance > 0 ? detail.totals.balance : split.foodDue;
+    setPayAmount(String(Math.max(0, round2(due))));
     setPayMethod("cash");
     setPayReference("");
     setPayOpen(true);
@@ -991,6 +1029,9 @@ export default function BillingView() {
 
   const previewAmount = (Number(form.qty) || 0) * (Number(form.rate) || 0);
 
+  // Category-aware balance split for the open folio (see folioSplit above)
+  const split = detail ? folioSplit(detail.items.map((i) => ({ category: i.category, amount: i.amount })), detail.totals, detail.reservation.nights, detail.reservation.nightlyRate) : null;
+
   // ─── Render ────────────────────────────────────────────────────────────────
 
   return (
@@ -1083,7 +1124,10 @@ export default function BillingView() {
               ? <div className="px-4 py-10 text-center text-sm text-muted-ink">No open folios match.</div>
               : folios.map((f) => {
                   const active = f.reservationId === selectedId;
-                  const settled = f.balance <= 0;
+                  // "Settled" means nothing is owed — a negative balance is a
+                  // room advance ON FILE, not a settled folio (food may still
+                  // be due on top of it).
+                  const settled = f.balance === 0;
                   const flashing = f.reservationId === flashId;
                   return (
                     <button
@@ -1101,8 +1145,8 @@ export default function BillingView() {
                           {f.guestName}
                           {flashing && <span className="badge border-brass/50 bg-brass/15 text-brass text-[9px] px-1.5 py-0">UPDATED</span>}
                         </p>
-                        <span className={cn("text-[13px] font-semibold whitespace-nowrap", settled ? "text-ok" : "text-warn")}>
-                          {settled ? "Settled" : inr(f.balance)}
+                        <span className={cn("text-[13px] font-semibold whitespace-nowrap", f.balance < 0 || settled ? "text-ok" : "text-warn")}>
+                          {f.balance < 0 ? `Advance ${inr(-f.balance)}` : settled ? "Settled" : inr(f.balance)}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2 mt-1">
@@ -1566,10 +1610,29 @@ export default function BillingView() {
                   <p className="font-display font-semibold text-lg text-ok">{inr(detail.totals.paid, { decimals: true })}</p>
                 </div>
                 <div className={cn("rounded-md border px-3 py-2", detail.totals.balance > 0 ? "border-warn/40 bg-warn/10" : "border-ok/40 bg-ok/10")}>
-                  <p className="text-[11px] uppercase tracking-wider text-muted-ink">Balance</p>
-                  <p className={cn("font-display font-semibold text-lg", detail.totals.balance > 0 ? "text-warn" : "text-ok")}>
-                    {inr(detail.totals.balance, { decimals: true })}
-                  </p>
+                  {detail.totals.balance < 0 ? (
+                    <>
+                      {/* Room advance not yet consumed by posted room rent — never
+                          show it as a negative "balance due". */}
+                      <p className="text-[11px] uppercase tracking-wider text-muted-ink">Advance on file</p>
+                      <p className="font-display font-semibold text-lg text-ok">
+                        {inr(split ? split.advanceOnFile : -detail.totals.balance, { decimals: true })}
+                      </p>
+                      {split && split.foodDue > 0 && (
+                        <p className="text-[10.5px] text-warn">Food &amp; services due {inr(split.foodDue, { decimals: true })}</p>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-[11px] uppercase tracking-wider text-muted-ink">Balance due</p>
+                      <p className={cn("font-display font-semibold text-lg", detail.totals.balance > 0 ? "text-warn" : "text-ok")}>
+                        {inr(detail.totals.balance, { decimals: true })}
+                      </p>
+                      {split && split.foodDue > 0 && (
+                        <p className="text-[10.5px] text-warn">incl. food &amp; services {inr(split.foodDue, { decimals: true })}</p>
+                      )}
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -1660,12 +1723,29 @@ export default function BillingView() {
                   <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                     <p className="text-xs text-muted-ink">
                       {detail.items.length} line item{detail.items.length === 1 ? "" : "s"} · charges − payments = balance
+                      {split && split.foodDue > 0 && (
+                        <span className="text-warn"> · Food &amp; services due {inr(split.foodDue, { decimals: true })}</span>
+                      )}
+                      {split && detail.totals.balance < 0 && (
+                        <span className="text-ok"> · Room advance on file {inr(split.advanceOnFile, { decimals: true })}</span>
+                      )}
                     </p>
                     <p className="text-sm text-muted-ink">
-                      Balance due{" "}
-                      <span className={cn("font-display text-xl font-semibold ml-1", detail.totals.balance > 0 ? "text-warn" : "text-ok")}>
-                        {inr(detail.totals.balance, { decimals: true })}
-                      </span>
+                      {detail.totals.balance < 0 ? (
+                        <>
+                          Advance on file{" "}
+                          <span className="font-display text-xl font-semibold text-ok ml-1">
+                            {inr(split ? split.advanceOnFile : -detail.totals.balance, { decimals: true })}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          Balance due{" "}
+                          <span className={cn("font-display text-xl font-semibold ml-1", detail.totals.balance > 0 ? "text-warn" : "text-ok")}>
+                            {inr(detail.totals.balance, { decimals: true })}
+                          </span>
+                        </>
+                      )}
                     </p>
                   </div>
                 </div>

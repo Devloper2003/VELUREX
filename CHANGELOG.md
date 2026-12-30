@@ -12,6 +12,20 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.16.1] — 2026-12-30 · Fair Folio
+
+### Fixed — a paid room advance no longer reads as a negative balance
+- **What it looked like:** guest pays a room advance (₹1,500), then orders food from the POS (₹84) — the folio balance went **−₹1,416** in red, as if the hotel owed the guest, and the folio list badge said "Settled" while food money was still outstanding.
+- **The model (now explicit):** the advance is understood as **room money**. Food & other service charges (F&B, bar, laundry, misc) read as their own **due** — never netted against the room advance:
+  - Balance card: an overpaid folio shows **"Advance on file ₹X"** (green) plus a "Food & services due ₹Y" line, instead of a negative number.
+  - Folio footer: the same split inline ("Food & services due ₹84.00 · Room advance on file ₹1,416.00").
+  - Make Payment pre-fills the **food due** (not 0) so it settles in one tap; after paying, food due clears and the advance grows by exactly that payment.
+  - GST invoice (screen + print/download) and the group consolidated invoice: a credit folio shows **"Advance on file ₹X"** instead of a negative Balance Due.
+  - Folio list: an advance folio reads "Advance ₹X" — **"Settled" only when the folio truly nets to zero**.
+- The ledger `balance` (charges − payments) remains the single source of truth — this is a presentation layer over it, computed from posted room vs food charges and the reservation's expected room rent (nights × rate).
+
+---
+
 ## [2.16.0] — 2026-12-30 · One Click Connect
 
 ### Added — Google Business Profile is now PLATFORM-WIDE (owner console)

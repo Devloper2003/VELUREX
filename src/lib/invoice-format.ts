@@ -184,7 +184,9 @@ export function invoiceHtml(inv: InvoicePayload): string {
         <tr><td>Total GST (CGST + SGST)</td><td class="r">${money2(inv.totalTax)}</td></tr>
         <tr><td>Grand Total</td><td class="r">${money2(inv.grandTotal)}</td></tr>
         <tr><td>Total Paid</td><td class="r">${money2(inv.paid)}</td></tr>
-        <tr class="grand"><td>Balance Due</td><td class="r">${money2(inv.balance)}</td></tr>
+        ${inv.balance < 0
+          ? `<tr class="grand"><td>Advance on file</td><td class="r">${money2(-inv.balance)}</td></tr>`
+          : `<tr class="grand"><td>Balance Due</td><td class="r">${money2(inv.balance)}</td></tr>`}
       </table>
     </div>
   </div>

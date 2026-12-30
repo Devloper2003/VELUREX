@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.16.0";
+export const APP_VERSION = "2.16.1";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "One Click Connect";
+export const APP_RELEASE_CODENAME = "Fair Folio";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,16 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.16.1",
+    date: "2026-12-30",
+    codename: "Fair Folio",
+    highlights: [
+      "Billing & Folio: a paid room advance no longer reads as a negative balance. Food & other service charges now show as their own DUE (the advance is understood as room money), the balance card reads “Advance on file ₹X” in green instead of a red −₹X, and Make Payment pre-fills the food due so it can be settled in one tap",
+      "Same treatment on the GST invoice (screen + print/download) and the group consolidated invoice: a credit folio shows “Advance on file” instead of a negative Balance Due",
+      "Folio list: a folio with an advance on file now shows “Advance ₹X” instead of the misleading “Settled” badge — Settled only when the folio truly nets to zero",
+    ],
+  },
   {
     version: "2.16.0",
     date: "2026-12-30",

@@ -158,8 +158,14 @@ export function InvoiceDoc({ inv }: { inv: InvoicePayload }) {
             </div>
             <div className="flex justify-between"><span className="text-muted-ink">Total Paid</span><span className="text-ok">{money2(inv.paid)}</span></div>
             <div className="flex justify-between border-t-2 border-pine-700 pt-1.5 font-semibold">
-              <span className={inv.balance > 0 ? "text-warn" : "text-ok"}>Balance Due</span>
-              <span className={cn("font-display text-base", inv.balance > 0 ? "text-warn" : "text-ok")}>{money2(inv.balance)}</span>
+              {/* A paid room advance must not read as a negative "balance due" —
+                  show the credit as an advance on file instead. */}
+              <span className={inv.balance > 0 ? "text-warn" : "text-ok"}>
+                {inv.balance < 0 ? "Advance on file" : "Balance Due"}
+              </span>
+              <span className={cn("font-display text-base", inv.balance > 0 ? "text-warn" : "text-ok")}>
+                {money2(inv.balance < 0 ? -inv.balance : inv.balance)}
+              </span>
             </div>
           </div>
         </div>
