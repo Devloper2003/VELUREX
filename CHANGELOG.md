@@ -12,6 +12,15 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.14.2] — 2026-12-30 · Clear Layers
+
+### Fixed — select dropdowns blended into dense tables (Rooms grid "ghost item")
+- **What it looked like:** opening a room's status dropdown, the next row's "Vacant" trigger peeked out under the menu's bottom edge — same width, same cream styling, zero separation — reading as a broken fifth item ("vacant") in the list.
+- **Root cause (two layers):** every select rendered in Radix's **item-aligned** mode — the selected item aligned exactly over the trigger, making the menu grow out of the table itself; and nothing visually separated the floating menu from the rows it covered.
+- **Fix:** `SelectContent` now defaults to **`position="popper"`** (the mode the shadcn classes were already written for) with a solid `shadow-lg`, and a subtle **scrim** dims the page behind any open select menu (`body::after` gated by `:has()` on Radix's popper wrapper — mounts and unmounts with the menu itself, no lifecycle code, scoped to select menus only). The scrim also absorbs the outside click, so tapping anywhere closes the menu instead of activating whatever sits underneath. Verified in a real browser against the Rooms grid: menu floats above a dimmed table, outside click closes it.
+
+---
+
 ## [2.14.1] — 2026-12-29 · Fresh Shell
 
 ### Fixed — returning browsers/PWAs never received new releases (this masked the v2.14.0 fixes on real devices)

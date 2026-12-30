@@ -622,3 +622,28 @@ body {
   .launch-veil { transition-duration: 0.4s; }
   .launch-veil.launch-leave { transform: none; }
 }
+
+
+/* ── Select menu scrim (body::after + :has) ───────────────────────────────────
+   A select menu opening over a dense table (Rooms grid) used to blend into the
+   rows beneath it — the next row's trigger peeked out under the menu edge and
+   looked like a broken extra item. This scrim only exists while a select menu
+   is actually open (the :has() matches Radix's popper wrapper, which mounts
+   with the menu and unmounts with it — no lifecycle code, nothing to leak).
+   It paints BELOW the menu (wrapper z-50) and ABOVE the page (z-40), and it
+   absorbs the outside click so tapping anywhere closes the menu instead of
+   activating whatever sits underneath. Scoped to select menus only. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.12);
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+body:has([data-radix-popper-content-wrapper] > [data-slot="select-content"])::after {
+  opacity: 1;
+  pointer-events: auto;
+}

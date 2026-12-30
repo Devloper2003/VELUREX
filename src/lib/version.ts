@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.14.1";
+export const APP_VERSION = "2.14.2";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Fresh Shell";
+export const APP_RELEASE_CODENAME = "Clear Layers";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,14 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.14.2",
+    date: "2026-12-30",
+    codename: "Clear Layers",
+    highlights: [
+      "Fixed: select dropdowns opening over dense tables (Rooms grid) blended into the rows beneath — the next row's status trigger peeked out under the menu edge and looked like a broken extra item. Menus now render as clearly floating layers: Radix popper positioning (with a solid shadow) app-wide, plus a subtle scrim that dims the page behind any open select menu and absorbs the outside click",
+    ],
+  },
   {
     version: "2.14.1",
     date: "2026-12-29",
