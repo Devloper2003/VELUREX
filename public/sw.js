@@ -3,7 +3,7 @@
 // unchanged sw.js means the browser never installs a new SW and users stay
 // frozen on the previous app shell forever (that shipped as v2.13.0 and was
 // only fixed in v2.14.1).
-const CACHE = "velurex-v2.19.0";
+const CACHE = "velurex-v2.20.0";
 const SHELL = ["/", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {

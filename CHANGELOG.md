@@ -12,6 +12,20 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.20.0] — 2026-12-31 · Clear Dues
+
+### Improved — the folio cards now answer "kitna paid, kitna due" at a glance
+- The third card reads **"Due ₹X"** (amber while money is owed, green "Paid in full" when not) instead of the ambiguous "Advance on file".
+- A pending **food & services due** is called out on the card itself.
+- When a room advance is sitting against unposted room rent, the card explains it: *"Room rent ₹1,500 advance se settle hoga (night audit)"* — so the ₹1,500 "advance" and the ₹0 due stop looking contradictory.
+
+### Added — checkout shows the FULL due and warns before confirming
+- The check-out dialog now computes the **complete expected due**: posted folio balance **+** the room rent night audit has not posted yet (it is departure-posted during checkout) — including early-departure re-pricing to the nights actually stayed.
+- A prominent **⚠ alert** appears when money is owed: "Checkout par ₹X due hai… pehle payment collect kar lein (Make Payment ya Billing & Folio se)" — with the room-rent component spelled out.
+- The folio table gains a **"Room rent — checkout pe post hoga"** row, the totals read "Due at checkout", and the confirm button carries the pending due ("Confirm Check-out · Due ₹X") until it is settled.
+
+---
+
 ## [2.19.0] — 2026-12-31 · Paper Trail
 
 ### Added — two bill formats: GST Invoice + plain Bill (No GST)

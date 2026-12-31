@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.19.0";
+export const APP_VERSION = "2.20.0";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Paper Trail";
+export const APP_RELEASE_CODENAME = "Clear Dues";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,15 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.20.0",
+    date: "2026-12-31",
+    codename: "Clear Dues",
+    highlights: [
+      "Billing & Folio cards now answer the two questions that matter — PAID kitna, DUE kitna. The third card reads “Due ₹X” (warn when money is owed, green Paid-in-full when not); a pending food due is called out on the card, and an unconsumed room advance explains itself (“Room rent ₹1,500 advance se settle hoga (night audit)”)",
+      "Check-out shows the FULL due before confirming: posted folio balance + room rent night audit has not posted yet (departure-posted at checkout) — with a prominent ⚠ alert to collect the payment first. The confirm button reads “Confirm Check-out · Due ₹X” until the dues clear, and the folio table gains a “Room rent — checkout pe post hoga” row so nothing surprises at settlement",
+    ],
+  },
   {
     version: "2.19.0",
     date: "2026-12-31",

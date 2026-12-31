@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import {
   Plus, Search, Loader2, MoreHorizontal, LogIn, LogOut, Pencil, XCircle, CheckCheck,
   CalendarDays, CalendarClock, Users, FileImage, IndianRupee, Printer, Layers, TicketPercent, ReceiptIndianRupee, Check, BedDouble,
-  Download, ChevronDown, Wallet, Trash2, MessageCircle, Mail,
+  Download, ChevronDown, Wallet, Trash2, AlertTriangle, MessageCircle, Mail,
 } from "lucide-react";
 import { receiptHtml, type ReceiptPayload } from "@/lib/receipt-html";
 import { downloadHtmlAsPdf } from "@/lib/download-pdf";
@@ -2337,6 +2337,17 @@ function CheckOutDialog({ reservation, onOpenChange, onDone }: {
   );
   const earlyDeparture = reservation.status === "checked_in" && stayedNights < reservation.nights;
 
+  // Full expected due at checkout: posted folio balance + the room nights night
+  // audit has not posted yet (they are departure-posted during checkout). With
+  // early departure the stay re-prices to the nights actually stayed.
+  const billedNights = earlyDeparture ? stayedNights : reservation.nights;
+  const expectedRoomRent = Math.max(0, billedNights * reservation.nightlyRate);
+  const postedRoomCharges = Math.round(
+    (items ?? []).filter((i) => i.category === "room" || i.category === "no_show").reduce((s, i) => s + i.amount, 0) * 100
+  ) / 100;
+  const unbilledRoomRent = Math.max(0, Math.round((expectedRoomRent - postedRoomCharges) * 100) / 100);
+  const fullDue = totals ? Math.max(0, Math.round((totals.balance + unbilledRoomRent) * 100) / 100) : null;
+
   useEffect(() => {
     let stale = false;
     api<{ folioItems: FolioItem[]; total: number; paidAmount: number; balance: number }>(`/api/folio?reservationId=${reservation.id}`)
@@ -2400,6 +2411,22 @@ function CheckOutDialog({ reservation, onOpenChange, onDone }: {
           </div>
         )}
 
+        {/* Due alert — collect payment BEFORE confirming checkout */}
+        {fullDue !== null && fullDue > 0 && (
+          <div className="rounded-md border border-warn/50 bg-warn/10 px-3 py-2.5 text-[13px] flex gap-2" role="alert">
+            <AlertTriangle className="h-4 w-4 text-warn shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="font-semibold text-ink">
+                Checkout par ₹{fullDue.toLocaleString("en-IN", { minimumFractionDigits: 2 })} due hai
+                {unbilledRoomRent > 0 ? ` (isme room rent ₹${unbilledRoomRent.toLocaleString("en-IN")} checkout pe post hoga)` : ""}
+              </p>
+              <p className="text-[12px] text-muted-ink mt-0.5">
+                Pehle payment collect kar lein — <b className="text-ink">Make Payment</b> ya Billing &amp; Folio se. Payment ke bina bhi checkout kar sakte hain (balance baad me settle hoga).
+              </p>
+            </div>
+          </div>
+        )}
+
         <div className="rounded-md border border-line max-h-44 overflow-y-auto scroll-slim">
           {items === null ? (
             <div className="p-4 flex items-center gap-2 text-sm text-muted-ink"><Loader2 className="h-4 w-4 animate-spin" /> Loading folio…</div>
@@ -2421,10 +2448,13 @@ function CheckOutDialog({ reservation, onOpenChange, onDone }: {
         </div>
 
         <div className="space-y-1.5 text-[13px]">
-          <div className="flex justify-between"><span className="text-muted-ink">Folio total</span><span>{totals ? inr(totals.total, { decimals: true }) : "—"}</span></div>
+          <div className="flex justify-between"><span className="text-muted-ink">Folio total (posted)</span><span>{totals ? inr(totals.total, { decimals: true }) : "—"}</span></div>
+          {unbilledRoomRent > 0 && (
+            <div className="flex justify-between"><span className="text-muted-ink">Room rent — checkout pe post hoga</span><span className="text-muted-ink">+{inr(unbilledRoomRent, { decimals: true })}</span></div>
+          )}
           <div className="flex justify-between"><span className="text-muted-ink">Paid</span><span className="text-ok">−{totals ? inr(totals.paid, { decimals: true }) : "—"}</span></div>
           <div className="flex justify-between border-t border-line pt-1.5 font-semibold text-pine">
-            <span>Balance due</span><span className={cn(totals && totals.balance > 0 ? "text-brass" : "text-ok")}>{totals ? inr(totals.balance, { decimals: true }) : "—"}</span>
+            <span>Due at checkout</span><span className={cn(fullDue !== null && fullDue > 0 ? "text-brass" : "text-ok")}>{fullDue !== null ? inr(fullDue, { decimals: true }) : "—"}</span>
           </div>
         </div>
 
@@ -2433,7 +2463,8 @@ function CheckOutDialog({ reservation, onOpenChange, onDone }: {
         <DialogFooter>
           <button className="btn-outline" onClick={() => onOpenChange(false)}>Cancel</button>
           <button className="btn-pine" onClick={submit} disabled={saving || !totals}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />} Confirm Check-out
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
+            {fullDue !== null && fullDue > 0 ? `Confirm Check-out · Due ${inr(fullDue)}` : "Confirm Check-out"}
           </button>
         </DialogFooter>
       </DialogContent>

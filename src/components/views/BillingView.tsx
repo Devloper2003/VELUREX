@@ -1616,17 +1616,20 @@ export default function BillingView() {
                   <p className="text-[11px] uppercase tracking-wider text-muted-ink">Paid</p>
                   <p className="font-display font-semibold text-lg text-ok">{inr(detail.totals.paid, { decimals: true })}</p>
                 </div>
-                <div className={cn("rounded-md border px-3 py-2", (split ? split.due : detail.totals.balance) > 0 ? "border-warn/40 bg-warn/10" : "border-ok/40 bg-ok/10")}>
+                <div className={cn("rounded-md border px-3 py-2", (split ? split.due : 0) > 0 ? "border-warn/40 bg-warn/10" : "border-ok/40 bg-ok/10")}>
                   <p className="text-[11px] uppercase tracking-wider text-muted-ink">
-                    {(split ? split.due : 0) <= 0 && detail.totals.balance < 0 ? "Advance on file" : "Due"}
+                    {(split ? split.due : 0) > 0 ? "Due" : "Paid in full"}
                   </p>
                   <p className={cn("font-display font-semibold text-lg", (split ? split.due : 0) > 0 ? "text-warn" : "text-ok")}>
-                    {detail.totals.balance < 0 && (split ? split.due : 0) <= 0
-                      ? inr(-detail.totals.balance, { decimals: true })
-                      : inr(split ? split.due : 0, { decimals: true })}
+                    {inr(split ? split.due : 0, { decimals: true })}
                   </p>
-                  {split && split.foodDue > 0 && (
+                  {split && split.due > 0 && split.foodDue > 0 && (
                     <p className="text-[10.5px] text-warn">Food &amp; services due {inr(split.foodDue, { decimals: true })}</p>
+                  )}
+                  {split && split.due <= 0 && detail.totals.balance < 0 && (
+                    <p className="text-[10.5px] text-muted-ink">
+                      Room rent {inr(Math.max(0, split.expectedRoomRent - split.roomCharges))} advance se settle hoga (night audit)
+                    </p>
                   )}
                 </div>
               </div>
