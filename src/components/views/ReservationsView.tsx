@@ -1055,11 +1055,19 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
         method: "POST", body: JSON.stringify(payload),
       });
 
-      // Book the additional rooms now (same guest, dates, rate, source).
+      // Book the additional rooms now (same guest, dates, source). Each room
+      // bills on its OWN room type's rate — cross-type extras are supported.
       const extraResults: string[] = [];
       for (const roomId of extraRooms) {
         try {
-          const extraPayload: Record<string, unknown> = { ...payload, roomId, guestId: data.reservation.guest.id };
+          const extraRoom = rooms.find((r) => r.id === roomId);
+          const extraPayload: Record<string, unknown> = {
+            ...payload,
+            roomId,
+            guestId: data.reservation.guest.id,
+            roomTypeId: extraRoom?.roomType.id ?? payload.roomTypeId,
+            nightlyRate: extraRoom ? extraRoom.roomType.baseRate : payload.nightlyRate,
+          };
           delete (extraPayload as Record<string, unknown>).guest; // reuse the created guest
           delete (extraPayload as Record<string, unknown>).groupMaster;
           extraPayload.groupMaster = false;
@@ -1261,29 +1269,46 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
           </div>
         </div>
 
-        {/* Additional rooms — one booking, multiple rooms for the same guest */}
-        {form.roomId !== "any" && availableRooms.length > 1 && (
+        {/* Additional rooms — one booking, multiple rooms for the same guest.
+            ALL rooms of the property are listed (any type); rooms already booked
+            for these dates or out of order are shown disabled with the reason. */}
+        {form.roomId !== "any" && rooms.length > 1 && (
           <div className="rounded-md border border-dashed border-pine-700/40 bg-pine-100/30 px-3 py-2.5">
             <p className="field-label flex items-center gap-1 !mb-1">
               <BedDouble className="h-3.5 w-3.5 text-pine-700" /> Additional rooms (same booking, same guest &amp; dates)
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 mt-1">
-              {availableRooms.filter((r) => r.id !== form.roomId).map((r) => (
-                <label key={r.id} className="flex items-center gap-2 text-[12.5px] text-ink cursor-pointer rounded px-2 py-1.5 hover:bg-plaster/60">
-                  <input
-                    type="checkbox"
-                    className="accent-[#1f4b43]"
-                    checked={form.extraRooms.includes(r.id)}
-                    onChange={(e) => setForm({ ...form, extraRooms: e.target.checked ? [...form.extraRooms, r.id] : form.extraRooms.filter((x) => x !== r.id) })}
-                  />
-                  Room {r.number}
-                </label>
-              ))}
+            <div className="max-h-40 overflow-y-auto scroll-slim rounded border border-line/60 divide-y divide-line/50 mt-1">
+              {rooms.filter((r) => r.id !== form.roomId).map((r) => {
+                const isBlocked = blocked.has(r.id);
+                const isOOO = r.status === "out_of_order";
+                const selectable = !isBlocked && !isOOO;
+                const rtName = roomTypes.find((t) => t.id === r.roomType.id)?.name ?? r.roomType.name;
+                const rtRate = roomTypes.find((t) => t.id === r.roomType.id)?.baseRate ?? 0;
+                return (
+                  <label key={r.id} className={cn(
+                    "flex items-center gap-2 px-2.5 py-1.5 text-[12.5px]",
+                    selectable ? "text-ink cursor-pointer hover:bg-plaster/60" : "text-muted-ink opacity-70"
+                  )}>
+                    <input
+                      type="checkbox"
+                      className="accent-[#1f4b43]"
+                      disabled={!selectable}
+                      checked={form.extraRooms.includes(r.id)}
+                      onChange={(e) => setForm({ ...form, extraRooms: e.target.checked ? [...form.extraRooms, r.id] : form.extraRooms.filter((x) => x !== r.id) })}
+                    />
+                    <span className="font-medium">Room {r.number}</span>
+                    <span className="text-[11px] text-muted-ink truncate">{rtName} · {inr(rtRate)}/night</span>
+                    <span className={cn("text-[10.5px] ml-auto shrink-0", selectable ? "text-ok" : "text-warn")}>
+                      {isBlocked ? "booked (dates overlap)" : isOOO ? "out of order" : STATUS_LABELS[r.status] ?? r.status}
+                    </span>
+                  </label>
+                );
+              })}
             </div>
             <p className="text-[11px] text-muted-ink mt-1.5">
               {form.extraRooms.length > 0
-                ? `${form.extraRooms.length + 1} rooms will be booked under one group — same guest, dates & rate. Check-in/out ek saath ho payega.`
-                : "Do aur rooms chahiye? Tick karke ek hi booking me assign karein."}
+                ? `${form.extraRooms.length + 1} rooms will be booked under one group — same guest & dates. Har room apne type ke rate pe bill hoga. Check-in/out ek saath ho payega.`
+                : "Saare rooms list me hain — jo free hain unhe tick karke ek hi booking me assign karein."}
             </p>
           </div>
         )}
