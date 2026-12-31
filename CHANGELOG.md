@@ -12,6 +12,19 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.21.0] — 2026-12-31 · Multi Room
+
+### Added — one booking, multiple rooms
+- The New Reservation form now shows **"Additional rooms (same booking, same guest & dates)"** once a room type and primary room are picked — tick as many extra rooms as needed.
+- On save, the primary room becomes the **group master** reservation and each extra room becomes a linked reservation under an **auto-generated group code** (`GRP-XXXXXXXX`) — same guest, dates, rate and source, so the folio, GST invoice and payment history stay per-room while the booking is one.
+- **Check-in / Check-out dialogs gain a "Saare rooms ek saath" toggle** when the reservation belongs to a group — one tap drives the existing bulk group endpoints: every room is checked in/out together (a room-less master gets a free room auto-assigned), each room flips its housekeeping status, and per-room balances are reported.
+- The reservation POST accepts `groupMaster` so the payer room is marked for charge routing and the consolidated GST invoice.
+
+### Verified end-to-end
+- Primary + 2 extra rooms created under one guest and group; bulk check-in checked in all rooms in one call (auto-assign included); bulk check-out departed all rooms with per-room balances and dirty statuses.
+
+---
+
 ## [2.20.0] — 2026-12-31 · Clear Dues
 
 ### Improved — the folio cards now answer "kitna paid, kitna due" at a glance

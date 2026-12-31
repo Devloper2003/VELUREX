@@ -902,6 +902,7 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
     checkIn: todayISO(), checkOut: toISODate(addDays(todayISO(), 1)),
     adults: "1", children: "0", roomTypeId: "", roomId: "any", nightlyRate: "", source: "front_desk", notes: "", status: "confirmed", groupCode: "",
     otaName: "Booking.com", gstFields: false, companyName: "", guestGstin: "", companyAddress: "",
+    extraRooms: [] as string[],
   });
   const [blocked, setBlocked] = useState<Set<string>>(new Set());
   const [availLoading, setAvailLoading] = useState(false);
@@ -1040,12 +1041,44 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
           idType: form.idType, idNumber: form.idNumber.trim(),
         };
       }
+      // One booking, multiple rooms: the first room is the primary reservation
+      // (group master); extra rooms become linked reservations under an
+      // auto-generated group code — same guest, dates, rate and source.
+      const extraRooms = form.roomId !== "any" ? form.extraRooms : [];
+      const autoGroup = extraRooms.length > 0
+        ? (form.groupCode.trim() || `GRP-${Date.now().toString(36).toUpperCase().slice(-8)}`)
+        : form.groupCode.trim() || undefined;
+      if (extraRooms.length > 0) payload.groupMaster = true;
+      if (autoGroup) payload.groupCode = autoGroup;
+
       const data = await api<{ reservation: Reservation }>("/api/reservations", {
         method: "POST", body: JSON.stringify(payload),
       });
+
+      // Book the additional rooms now (same guest, dates, rate, source).
+      const extraResults: string[] = [];
+      for (const roomId of extraRooms) {
+        try {
+          const extraPayload: Record<string, unknown> = { ...payload, roomId, guestId: data.reservation.guest.id };
+          delete (extraPayload as Record<string, unknown>).guest; // reuse the created guest
+          delete (extraPayload as Record<string, unknown>).groupMaster;
+          extraPayload.groupMaster = false;
+          await api<{ reservation: Reservation }>("/api/reservations", {
+            method: "POST", body: JSON.stringify(extraPayload),
+          });
+        } catch (e) {
+          extraResults.push(`Room booking failed: ${(e as Error).message.slice(0, 60)}`);
+        }
+      }
+
       toast({
-        title: `Reservation ${data.reservation.confirmationNumber} created`,
-        description: `${data.reservation.guest.fullName} · ${data.reservation.nights} night(s) · ${inr(data.reservation.totalAmount)}${promoApplied ? ` · ${promoApplied.code} −${inr(promoApplied.discount)}` : ""}`,
+        title: extraRooms.length > 0
+          ? `Reservation ${data.reservation.confirmationNumber} created · +${extraRooms.length} room${extraRooms.length === 1 ? "" : "s"}`
+          : `Reservation ${data.reservation.confirmationNumber} created`,
+        description: extraRooms.length > 0
+          ? `${data.reservation.guest.fullName} · ${extraRooms.length + 1} rooms under group ${autoGroup}${extraResults.length ? ` · ⚠ ${extraResults.join(" | ")}` : ""}`
+          : `${data.reservation.guest.fullName} · ${data.reservation.nights} night(s) · ${inr(data.reservation.totalAmount)}${promoApplied ? ` · ${promoApplied.code} −${inr(promoApplied.discount)}` : ""}`,
+        variant: extraResults.length ? "destructive" : undefined,
       });
       onCreated();
     } catch (e) {
@@ -1211,7 +1244,7 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
             <label className="field-label">
               Room {availLoading && <Loader2 className="inline h-3 w-3 animate-spin text-brass" />}
             </label>
-            <Select value={form.roomId} onValueChange={(v) => setForm({ ...form, roomId: v })}>
+            <Select value={form.roomId} onValueChange={(v) => setForm({ ...form, roomId: v, extraRooms: form.extraRooms.filter((x) => x !== v) })}>
               <SelectTrigger className="w-full"><SelectValue placeholder="Select room" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="any">Auto-assign later</SelectItem>
@@ -1227,6 +1260,33 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
             )}
           </div>
         </div>
+
+        {/* Additional rooms — one booking, multiple rooms for the same guest */}
+        {form.roomId !== "any" && availableRooms.length > 1 && (
+          <div className="rounded-md border border-dashed border-pine-700/40 bg-pine-100/30 px-3 py-2.5">
+            <p className="field-label flex items-center gap-1 !mb-1">
+              <BedDouble className="h-3.5 w-3.5 text-pine-700" /> Additional rooms (same booking, same guest &amp; dates)
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 mt-1">
+              {availableRooms.filter((r) => r.id !== form.roomId).map((r) => (
+                <label key={r.id} className="flex items-center gap-2 text-[12.5px] text-ink cursor-pointer rounded px-2 py-1.5 hover:bg-plaster/60">
+                  <input
+                    type="checkbox"
+                    className="accent-[#1f4b43]"
+                    checked={form.extraRooms.includes(r.id)}
+                    onChange={(e) => setForm({ ...form, extraRooms: e.target.checked ? [...form.extraRooms, r.id] : form.extraRooms.filter((x) => x !== r.id) })}
+                  />
+                  Room {r.number}
+                </label>
+              ))}
+            </div>
+            <p className="text-[11px] text-muted-ink mt-1.5">
+              {form.extraRooms.length > 0
+                ? `${form.extraRooms.length + 1} rooms will be booked under one group — same guest, dates & rate. Check-in/out ek saath ho payega.`
+                : "Do aur rooms chahiye? Tick karke ek hi booking me assign karein."}
+            </p>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
@@ -1540,6 +1600,7 @@ function CheckInDialog({ reservation, onOpenChange, onDone }: {
 }) {
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
+  const [checkInWholeGroup, setCheckInWholeGroup] = useState(false);
   const [idType, setIdType] = useState(reservation.guest.idType || "aadhaar");
   const [idNumber, setIdNumber] = useState(reservation.guest.idNumber || "");
   const [photoData, setPhotoData] = useState("");
@@ -1560,6 +1621,19 @@ function CheckInDialog({ reservation, onOpenChange, onDone }: {
   async function submit() {
     setSaving(true);
     try {
+      // Same booking, multiple rooms: check in the WHOLE group in one go.
+      if (checkInWholeGroup && reservation.groupCode) {
+        await api(`/api/groups/${encodeURIComponent(reservation.groupCode)}/check-in`, {
+          method: "POST",
+          body: JSON.stringify({}),
+        });
+        toast({
+          title: `Group checked in — ${reservation.guest.fullName}`,
+          description: `All rooms under ${reservation.groupCode} are now occupied.`,
+        });
+        onDone();
+        return;
+      }
       await api(`/api/reservations/${reservation.id}/check-in`, {
         method: "POST",
         body: JSON.stringify({ idType, idNumber, idProofData: photoData || undefined }),
@@ -2365,9 +2439,21 @@ function CheckOutDialog({ reservation, onOpenChange, onDone }: {
     return () => { stale = true; };
   }, [reservation.id, reservation.totalAmount, reservation.paidAmount]);
 
+  const [checkOutWholeGroup, setCheckOutWholeGroup] = useState(false);
+
   async function submit() {
     setSaving(true);
     try {
+      // Same booking, multiple rooms: check out the WHOLE group in one go.
+      if (checkOutWholeGroup && reservation.groupCode) {
+        await api(`/api/groups/${encodeURIComponent(reservation.groupCode)}/check-out`, { method: "POST" });
+        toast({
+          title: `Group checked out — ${reservation.guest.fullName}`,
+          description: `All rooms under ${reservation.groupCode} are now departed.`,
+        });
+        onDone();
+        return;
+      }
       const res = await api<{
         balance: number;
         earlyDeparture?: { bookedNights: number; stayedNights: number; revisedTotal: number; discountClamped: boolean };
@@ -2460,6 +2546,17 @@ function CheckOutDialog({ reservation, onOpenChange, onDone }: {
 
         <p className="text-[11px] text-muted-ink">On checkout the room is flagged <b className="text-warn">Dirty</b> for housekeeping. Settle any balance at the desk.</p>
 
+        {reservation.groupCode && (
+          <label className="flex items-center gap-2 text-[13px] text-ink cursor-pointer rounded-md border border-pine-700/40 bg-pine-100/40 px-3 py-2">
+            <input
+              type="checkbox"
+              className="accent-[#1f4b43]"
+              checked={checkOutWholeGroup}
+              onChange={(e) => setCheckOutWholeGroup(e.target.checked)}
+            />
+            Saare rooms ek saath check-out karein (group {reservation.groupCode})
+          </label>
+        )}
         <DialogFooter>
           <button className="btn-outline" onClick={() => onOpenChange(false)}>Cancel</button>
           <button className="btn-pine" onClick={submit} disabled={saving || !totals}>

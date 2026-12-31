@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.20.0";
+export const APP_VERSION = "2.21.0";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Clear Dues";
+export const APP_RELEASE_CODENAME = "Multi Room";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,15 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.21.0",
+    date: "2026-12-31",
+    codename: "Multi Room",
+    highlights: [
+      "One booking, MULTIPLE ROOMS: the New Reservation form now lets you tick extra rooms of the same type — all rooms land under one auto-generated group with the same guest, dates and rate. Check-in and check-out offer a one-tap “saare rooms ek saath” toggle (bulk endpoints handle every room, auto-assigning a free room to the master if needed), and the group's consolidated bill covers them all",
+      "The reservation POST accepts groupMaster so the primary room is marked the group payer — food/extra charges can be routed to it and one consolidated GST invoice covers every room",
+    ],
+  },
   {
     version: "2.20.0",
     date: "2026-12-31",

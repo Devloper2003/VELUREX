@@ -214,6 +214,7 @@ export async function POST(req: NextRequest) {
       promoCode,
       notes: String(body.notes ?? ""),
       groupCode: String(body.groupCode ?? ""),
+      groupMaster: body.groupMaster === true,
     },
     include: {
       guest: { select: { id: true, fullName: true, phone: true, email: true, photoUrl: true } },
