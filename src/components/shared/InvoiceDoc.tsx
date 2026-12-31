@@ -9,8 +9,12 @@ import { money2, splitHalf, invoiceNotes, type InvoicePayload } from "@/lib/invo
  * Every printed line belongs to the tenant's own hotel — no platform branding.
  * Shared by BillingView (invoice tab) and ReservationsView (row actions).
  */
-export function InvoiceDoc({ inv }: { inv: InvoicePayload }) {
+export function InvoiceDoc({ inv, simple = false }: { inv: InvoicePayload; simple?: boolean }) {
   const placeOfSupply = inv.hotel.state || inv.hotel.city || "—";
+  // Simple (no-GST) bill totals — pre-GST amounts, no tax rows.
+  const simpleTotal = Math.round((inv.subtotal - inv.discountTotal) * 100) / 100;
+  const simpleBalance = Math.round((simpleTotal - inv.paid) * 100) / 100;
+  const dueValue = simple ? simpleBalance : inv.balance;
   return (
     <div className="max-w-3xl mx-auto text-sm">
       {/* Header */}
@@ -29,14 +33,14 @@ export function InvoiceDoc({ inv }: { inv: InvoicePayload }) {
             {inv.hotel.address}{inv.hotel.address ? ", " : ""}{inv.hotel.city}{inv.hotel.state ? `, ${inv.hotel.state}` : ""}
           </p>
           <p className="text-xs text-muted-ink">
-            GSTIN: <b className="text-ink">{inv.hotel.gstin || "—"}</b>
+            {!simple && <>GSTIN: <b className="text-ink">{inv.hotel.gstin || "—"}</b></>}
             {inv.hotel.phone ? <> · Phone: {inv.hotel.phone}</> : null}
             {inv.hotel.email ? <> · {inv.hotel.email}</> : null}
           </p>
           </div>
         </div>
         <div className="sm:text-right">
-          <p className="font-display text-lg font-semibold text-brass tracking-[0.2em]">TAX INVOICE</p>
+          <p className="font-display text-lg font-semibold text-brass tracking-[0.2em]">{simple ? "INVOICE" : "TAX INVOICE"}</p>
           <p className="text-xs text-muted-ink mt-1">Invoice No: <b className="text-ink">{inv.invoiceNo}</b></p>
           <p className="text-xs text-muted-ink">Date: {fmtDateTime(inv.date)}</p>
           <p className="text-xs text-muted-ink">Place of Supply: <b className="text-ink">{placeOfSupply}</b></p>
@@ -82,17 +86,18 @@ export function InvoiceDoc({ inv }: { inv: InvoicePayload }) {
           <tr className="border-b border-line-strong">
             <th className="text-left py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-ink pr-2">#</th>
             <th className="text-left py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-ink">Description</th>
-            <th className="text-left py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-ink">HSN/SAC</th>
+            {!simple && <th className="text-left py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-ink">HSN/SAC</th>}
             <th className="text-right py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-ink">Qty</th>
             <th className="text-right py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-ink">Rate</th>
-            <th className="text-right py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-ink">Taxable</th>
-            <th className="text-right py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-ink">GST%</th>
-            <th className="text-right py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-ink">GST Amt</th>
+            {!simple && <th className="text-right py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-ink">Taxable</th>}
+            {!simple && <th className="text-right py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-ink">GST%</th>}
+            {!simple && <th className="text-right py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-ink">GST Amt</th>}
+            <th className="text-right py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-ink">Amount</th>
           </tr>
         </thead>
         <tbody>
           {inv.lineItems.length === 0 && (
-            <tr><td colSpan={8} className="py-6 text-center text-muted-ink">No billable items on this folio.</td></tr>
+            <tr><td colSpan={simple ? 5 : 8} className="py-6 text-center text-muted-ink">No billable items on this folio.</td></tr>
           )}
           {inv.lineItems.map((li, idx) => (
             <tr key={li.id} className="border-b border-line/70 align-top">
@@ -103,12 +108,13 @@ export function InvoiceDoc({ inv }: { inv: InvoicePayload }) {
                   {CATEGORY_LABELS[li.category] ?? li.category} · {fmtDateShort(li.date)}
                 </span>
               </td>
-              <td className="py-2 text-xs">{li.hsn}</td>
+              {!simple && <td className="py-2 text-xs">{li.hsn}</td>}
               <td className="py-2 text-right whitespace-nowrap">{li.qty % 1 === 0 ? li.qty : li.qty.toFixed(2)}</td>
               <td className="py-2 text-right whitespace-nowrap">{money2(li.rate)}</td>
-              <td className="py-2 text-right whitespace-nowrap">{money2(li.taxable)}</td>
-              <td className="py-2 text-right">{li.gstRate}%</td>
-              <td className="py-2 text-right whitespace-nowrap">{money2(li.gstAmount)}</td>
+              {!simple && <td className="py-2 text-right whitespace-nowrap">{money2(li.taxable)}</td>}
+              {!simple && <td className="py-2 text-right">{li.gstRate}%</td>}
+              {!simple && <td className="py-2 text-right whitespace-nowrap">{money2(li.gstAmount)}</td>}
+              <td className="py-2 text-right whitespace-nowrap font-medium">{money2(li.taxable)}</td>
             </tr>
           ))}
         </tbody>
@@ -116,6 +122,7 @@ export function InvoiceDoc({ inv }: { inv: InvoicePayload }) {
 
       {/* Totals + CGST/SGST breakup */}
       <div className="grid sm:grid-cols-2 gap-4 mt-4">
+        {!simple && (
         <div className="border border-line rounded-md p-3">
           <p className="field-label">GST Summary</p>
           <table className="w-full text-xs">
@@ -142,29 +149,46 @@ export function InvoiceDoc({ inv }: { inv: InvoicePayload }) {
             </tbody>
           </table>
         </div>
+        )}
         <div className="border border-line rounded-md p-3 self-start w-full">
           <p className="field-label">Invoice Totals</p>
           <div className="space-y-1.5 text-xs">
-            <div className="flex justify-between"><span className="text-muted-ink">Subtotal</span><span>{money2(inv.subtotal)}</span></div>
+            {simple ? (
+              <>
+                <div className="flex justify-between"><span className="text-muted-ink">Room Charges</span><span>{money2(inv.lineItems.filter((li) => li.category === "room").reduce((s, li) => s + li.taxable, 0))}</span></div>
+                <div className="flex justify-between"><span className="text-muted-ink">Food &amp; Other Services</span><span>{money2(inv.lineItems.filter((li) => li.category !== "room").reduce((s, li) => s + li.taxable, 0))}</span></div>
+              </>
+            ) : (
+              <>
+                <div className="flex justify-between"><span className="text-muted-ink">Subtotal</span><span>{money2(inv.subtotal)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-ink">Taxable Value</span><span>{money2(inv.taxableTotal)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-ink">Total GST (CGST + SGST)</span><span>{money2(inv.totalTax)}</span></div>
+              </>
+            )}
             {inv.promoDiscount && (
               <div className="flex justify-between text-ok">
                 <span>Discount ({inv.promoDiscount.code})</span><span>−{money2(inv.discountTotal)}</span>
               </div>
             )}
-            <div className="flex justify-between"><span className="text-muted-ink">Taxable Value</span><span>{money2(inv.taxableTotal)}</span></div>
-            <div className="flex justify-between"><span className="text-muted-ink">Total GST (CGST + SGST)</span><span>{money2(inv.totalTax)}</span></div>
-            <div className="flex justify-between border-t border-line pt-1.5 font-semibold text-pine">
-              <span>Grand Total</span><span className="font-display text-base">{money2(inv.grandTotal)}</span>
-            </div>
+            {!simple && (
+              <div className="flex justify-between border-t border-line pt-1.5 font-semibold text-pine">
+                <span>Grand Total</span><span className="font-display text-base">{money2(inv.grandTotal)}</span>
+              </div>
+            )}
+            {simple && (
+              <div className="flex justify-between border-t border-line pt-1.5 font-semibold text-pine">
+                <span>Bill Total</span><span className="font-display text-base">{money2(simpleTotal)}</span>
+              </div>
+            )}
             <div className="flex justify-between"><span className="text-muted-ink">Total Paid</span><span className="text-ok">{money2(inv.paid)}</span></div>
             <div className="flex justify-between border-t-2 border-pine-700 pt-1.5 font-semibold">
               {/* A paid room advance must not read as a negative "balance due" —
                   show the credit as an advance on file instead. */}
-              <span className={inv.balance > 0 ? "text-warn" : "text-ok"}>
-                {inv.balance < 0 ? "Advance on file" : "Balance Due"}
+              <span className={dueValue > 0 ? "text-warn" : "text-ok"}>
+                {dueValue < 0 ? "Advance on file" : simple ? "Balance" : "Balance Due"}
               </span>
-              <span className={cn("font-display text-base", inv.balance > 0 ? "text-warn" : "text-ok")}>
-                {money2(inv.balance < 0 ? -inv.balance : inv.balance)}
+              <span className={cn("font-display text-base", dueValue > 0 ? "text-warn" : "text-ok")}>
+                {money2(dueValue < 0 ? -dueValue : dueValue)}
               </span>
             </div>
           </div>

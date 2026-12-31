@@ -5,6 +5,7 @@ import { api } from "@/lib/api-client";
 import { inr, fmtTime, fmtDateShort, fmtDate, STATUS_LABELS, amountInWordsINR } from "@/lib/format";
 import { money2, splitHalf } from "@/lib/invoice-format";
 import { computePosTotals, posBillHtml, posRateBreakup, discountLabel, kotPrintHtml, daySummaryPrintHtml, type PosBill, type KotPrintOrder } from "@/lib/pos-gst";
+import { downloadHtmlAsPdf } from "@/lib/download-pdf";
 import { printHtml } from "@/lib/print";
 import { useSession } from "@/lib/store";
 import { useRealtime } from "@/lib/realtime";
@@ -886,16 +887,14 @@ export default function PosView() {
   };
 
   // ── Guest bill download — official restaurant tax invoice as standalone HTML ──
-  const downloadBill = () => {
+  const downloadBill = async () => {
     if (!bill) return;
-    const blob = new Blob([posBillHtml(bill)], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${bill.billNo}-tax-invoice.html`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast({ title: "Tax invoice downloaded", description: `${bill.billNo} · ${inr(bill.totalAmount, { decimals: true })}` });
+    try {
+      await downloadHtmlAsPdf(posBillHtml(bill), `${bill.billNo}-tax-invoice.pdf`);
+      toast({ title: "Tax invoice downloaded", description: `${bill.billNo} · ${inr(bill.totalAmount, { decimals: true })}` });
+    } catch (e) {
+      toast({ title: "Could not generate the PDF", description: errMsg(e), variant: "destructive" });
+    }
   };
 
   // ── Order detail / KOT actions — drive the kitchen ticket from this terminal ──

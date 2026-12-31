@@ -12,6 +12,7 @@ import {
   Download, ChevronDown, Wallet, Trash2, MessageCircle, Mail,
 } from "lucide-react";
 import { receiptHtml, type ReceiptPayload } from "@/lib/receipt-html";
+import { downloadHtmlAsPdf } from "@/lib/download-pdf";
 import { invoiceHtml, type InvoicePayload } from "@/lib/invoice-format";
 import { printHtml } from "@/lib/print";
 import { InvoiceDoc } from "@/components/shared/InvoiceDoc";
@@ -408,16 +409,10 @@ export default function ReservationsView() {
     };
   }, [invoiceRes]);
 
-  function downloadInvoice() {
+  async function downloadInvoice() {
     if (!invoiceData) return;
-    const blob = new Blob([invoiceHtml(invoiceData)], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${invoiceData.invoiceNo}.html`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast({ title: "Invoice downloaded", description: `${invoiceData.invoiceNo} · ${invoiceData.hotel.name}` });
+    await downloadHtmlAsPdf(invoiceHtml(invoiceData), `${invoiceData.invoiceNo}.pdf`);
+    toast({ title: "Invoice downloaded (PDF)", description: `${invoiceData.invoiceNo} · ${invoiceData.hotel.name}` });
   }
 
   function billMessage(inv: InvoicePayload, res: Reservation): string {
@@ -1854,13 +1849,7 @@ function GroupDialog({ group, property, printedBy, canAct, onClose, onChanged }:
     setReceiptBusyId(p.id);
     try {
       const d = await api<{ receipt: ReceiptPayload }>(`/api/receipt/${p.id}`);
-      const blob = new Blob([receiptHtml(d.receipt)], { type: "text/html;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${d.receipt.receiptNo}.html`;
-      a.click();
-      URL.revokeObjectURL(url);
+      await downloadHtmlAsPdf(receiptHtml(d.receipt), `${d.receipt.receiptNo}.pdf`);
       toast({ title: `Receipt ${d.receipt.receiptNo} downloaded`, description: `₹${d.receipt.amount.toLocaleString("en-IN", { minimumFractionDigits: 2 })} · ${d.receipt.method.toUpperCase()} · ${d.receipt.guest.fullName}` });
     } catch (e) {
       toast({ title: "Could not build receipt", description: (e as Error).message, variant: "destructive" });

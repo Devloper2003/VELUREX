@@ -12,6 +12,16 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.19.0] — 2026-12-31 · Paper Trail
+
+### Added — two bill formats: GST Invoice + plain Bill (No GST)
+- The Billing & Folio invoice tab now has a format toggle: **GST Invoice** (CGST/SGST breakup, HSN/SAC codes, GSTIN — for business guests and filings) and **Bill (No GST)** — the same folio as a plain invoice: pre-GST amounts, no tax columns, no GSTIN, totals split into Room Charges and Food & Other Services. Print and Download PDF both follow the selected format.
+
+### Changed — every document download is now a PDF (was .html)
+- GST invoice, simple bill, payment receipts, the group consolidated invoice and POS bills download as **A4 PDF** generated in the browser (html2canvas + jsPDF, lazily imported so the app loads as fast as before) from the exact sheet the Print button uses — logo, fonts and layout preserved, with automatic multi-page slicing for long folios.
+
+---
+
 ## [2.18.0] — 2026-12-30 · Own The Series
 
 ### Added — the hotel's own GST invoice number series, managed from Settings

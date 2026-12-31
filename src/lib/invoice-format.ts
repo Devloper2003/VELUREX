@@ -61,6 +61,8 @@ export interface InvoicePayload {
   balance: number;
 }
 
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
 export const money2 = (n: number) =>
   `₹${(Number.isFinite(n) ? n : 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -101,12 +103,22 @@ export function invoiceNotes(inv: InvoicePayload): string[] {
 }
 
 /** Standalone styled HTML for the white-labeled GST tax invoice (download / email). */
-export function invoiceHtml(inv: InvoicePayload): string {
+export function invoiceHtml(inv: InvoicePayload, opts?: { simple?: boolean }): string {
+  const simple = Boolean(opts?.simple);
   const dateStr = new Date(inv.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   const placeOfSupply = inv.hotel.state || inv.hotel.city || "—";
   const lines = inv.lineItems
     .map(
-      (li, i) => `<tr>
+      (li, i) =>
+        simple
+          ? `<tr>
+        <td>${i + 1}</td>
+        <td><b>${esc(li.description.replace(/^POS [A-Za-z0-9-]+ — /, ""))}</b><br/><span class="dim">${esc(CATEGORY_LABELS[li.category] ?? li.category)} · ${new Date(li.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}</span></td>
+        <td class="r">${li.qty % 1 === 0 ? li.qty : li.qty.toFixed(2)}</td>
+        <td class="r">${money2(li.rate)}</td>
+        <td class="r">${money2(li.taxable)}</td>
+      </tr>`
+          : `<tr>
         <td>${i + 1}</td>
         <td><b>${esc(li.description.replace(/^POS [A-Za-z0-9-]+ — /, ""))}</b><br/><span class="dim">${esc(CATEGORY_LABELS[li.category] ?? li.category)} · ${new Date(li.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}</span></td>
         <td>${esc(li.hsn)}</td>
@@ -131,6 +143,11 @@ export function invoiceHtml(inv: InvoicePayload): string {
         )
         .join("")
     : `<tr><td colspan="3" class="dim">No payments recorded</td></tr>`;
+  // Simple (no-GST) bill totals — pre-GST amounts, no tax rows.
+  const simpleTotal = round2(inv.subtotal - inv.discountTotal);
+  const simpleBalance = round2(simpleTotal - inv.paid);
+  const wordsTotal = simple ? simpleTotal : inv.grandTotal;
+
   const notesHtml = invoiceNotes(inv).length
     ? `<div class="panel" style="margin-top:14px"><p class="dim" style="margin:0 0 6px">BILLING NOTES</p><ul style="margin:0;padding-left:16px;font-size:12px;color:#26302c">${invoiceNotes(inv).map((n) => `<li style="margin-bottom:3px">${esc(n)}</li>`).join("")}</ul></div>`
     : "";
@@ -171,16 +188,31 @@ export function invoiceHtml(inv: InvoicePayload): string {
   <div class="head">
     <div style="display:flex;align-items:center;gap:14px">
       ${logo}
-      <div><h1>${esc(inv.hotel.name)}</h1><p class="dim">${esc(inv.hotel.address)}${inv.hotel.address ? ", " : ""}${esc(inv.hotel.city)}${inv.hotel.state ? ", " + esc(inv.hotel.state) : ""}<br/>GSTIN: <b>${esc(inv.hotel.gstin) || "—"}</b>${inv.hotel.phone ? ` · Phone: ${esc(inv.hotel.phone)}` : ""}${inv.hotel.email ? ` · ${esc(inv.hotel.email)}` : ""}</p></div>
+      <div><h1>${esc(inv.hotel.name)}</h1><p class="dim">${esc(inv.hotel.address)}${inv.hotel.address ? ", " : ""}${esc(inv.hotel.city)}${inv.hotel.state ? ", " + esc(inv.hotel.state) : ""}${simple ? "" : `<br/>GSTIN: <b>${esc(inv.hotel.gstin) || "—"}</b>`}${inv.hotel.phone ? ` · Phone: ${esc(inv.hotel.phone)}` : ""}${inv.hotel.email ? ` · ${esc(inv.hotel.email)}` : ""}</p></div>
     </div>
-    <div style="text-align:right"><p class="tag">TAX INVOICE</p><p class="dim">Invoice No: <b style="color:#26302c">${esc(inv.invoiceNo)}</b><br/>Date: ${dateStr}<br/>Place of Supply: <b style="color:#26302c">${esc(placeOfSupply)}</b></p></div>
+    <div style="text-align:right"><p class="tag">${simple ? "INVOICE" : "TAX INVOICE"}</p><p class="dim">Invoice No: <b style="color:#26302c">${esc(inv.invoiceNo)}</b><br/>Date: ${dateStr}${simple ? "" : `<br/>Place of Supply: <b style="color:#26302c">${esc(placeOfSupply)}</b>`}</p></div>
   </div>
   <div class="cols">
     <div><p class="dim" style="margin:0">BILL TO</p><b>${esc(inv.billTo.fullName)}</b><br/><span class="dim">${esc(inv.billTo.address)}${inv.billTo.address ? ", " : ""}${esc(inv.billTo.city)}<br/>${esc(inv.billTo.phone)}${inv.billTo.email ? " · " + esc(inv.billTo.email) : ""}${inv.billTo.idType ? "<br/>" + esc(inv.billTo.idType).toUpperCase() + " " + esc(inv.billTo.idNumber) : ""}</span>${guestGstHtml}</div>
     <div style="text-align:right"><p class="dim" style="margin:0">STAY</p>Room <b>${esc(inv.reservation.room?.number ?? "—")}</b> (${esc(inv.reservation.room?.roomType.name ?? "—")})<br/><span class="dim">${new Date(inv.reservation.checkIn).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} → ${new Date(inv.reservation.checkOut).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} · ${inv.reservation.nights} night(s)<br/>Conf #${esc(inv.reservation.confirmationNumber)}</span></div>
   </div>
-  <table><thead><tr><th>#</th><th>Description</th><th>HSN/SAC</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Taxable</th><th class="r">GST%</th><th class="r">GST Amt</th></tr></thead><tbody>${lines}</tbody></table>
-  <div class="cols">
+  <table><thead>${simple
+    ? `<tr><th>#</th><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>`
+    : `<tr><th>#</th><th>Description</th><th>HSN/SAC</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Taxable</th><th class="r">GST%</th><th class="r">GST Amt</th></tr>`}</thead><tbody>${lines}</tbody></table>
+  ${simple
+    ? `<div class="cols">
+    <div class="panel" style="flex:1;min-width:240px">
+      <table style="margin:0" class="tot">
+        <tr><td>Room Charges</td><td class="r">${money2(inv.lineItems.filter((li) => li.category === "room").reduce((s, li) => s + li.taxable, 0))}</td></tr>
+        <tr><td>Food &amp; Other Services</td><td class="r">${money2(inv.lineItems.filter((li) => li.category !== "room").reduce((s, li) => s + li.taxable, 0))}</td></tr>
+        ${inv.promoDiscount ? `<tr><td>Discount (${esc(inv.promoDiscount.code)})</td><td class="r">−${money2(inv.discountTotal)}</td></tr>` : ""}
+        <tr><td>Bill Total</td><td class="r">${money2(inv.subtotal - inv.discountTotal)}</td></tr>
+        <tr><td>Total Paid</td><td class="r">${money2(inv.paid)}</td></tr>
+        <tr class="grand"><td>${inv.balance < 0 ? "Advance on file" : "Balance Due"}</td><td class="r">${money2(inv.balance < 0 ? -inv.balance : inv.balance)}</td></tr>
+      </table>
+    </div>
+  </div>`
+    : `<div class="cols">
     <div class="panel" style="flex:1;min-width:260px"><p class="dim" style="margin:0 0 4px">GST SUMMARY (CGST + SGST)</p><table style="margin:0"><thead><tr><th>Rate</th><th class="r">Taxable</th><th class="r">CGST</th><th class="r">SGST</th><th class="r">Total</th></tr></thead><tbody>${breakup}</tbody></table></div>
     <div class="panel" style="flex:1;min-width:240px">
       <table style="margin:0" class="tot">
@@ -195,8 +227,8 @@ export function invoiceHtml(inv: InvoicePayload): string {
           : `<tr class="grand"><td>Balance Due</td><td class="r">${money2(inv.balance)}</td></tr>`}
       </table>
     </div>
-  </div>
-  <div class="words"><b>Amount in words:</b> ${esc(amountInWordsINR(inv.grandTotal))}</div>
+  </div>`}
+  <div class="words"><b>Amount in words:</b> ${esc(amountInWordsINR(wordsTotal))}</div>
   <p class="dim" style="margin-top:18px"><b>PAYMENTS</b></p>
   <table style="margin-top:4px"><tbody>${pays}</tbody></table>
   ${notesHtml}
@@ -204,6 +236,6 @@ export function invoiceHtml(inv: InvoicePayload): string {
     <p style="max-width:300px;font-size:11px;color:#7a6f5d">Declaration: We declare that this invoice shows the actual price of the services described and that all particulars are true and correct. This is a computer-generated invoice.</p>
     <div style="text-align:center"><p style="margin:0"><b>For ${esc(inv.hotel.name)}</b></p><div style="height:44px"></div><p class="line" style="margin:0">Authorised Signatory</p></div>
   </div>
-  <p class="foot">${esc(inv.hotel.name)} · ${esc(inv.hotel.address)}${inv.hotel.address ? ", " : ""}${esc(inv.hotel.city)} · GSTIN ${esc(inv.hotel.gstin) || "—"} — Invoice ${esc(inv.invoiceNo)}</p>
+  <p class="foot">${esc(inv.hotel.name)} · ${esc(inv.hotel.address)}${inv.hotel.address ? ", " : ""}${esc(inv.hotel.city)}${simple ? "" : ` · GSTIN ${esc(inv.hotel.gstin) || "—"}`} — Invoice ${esc(inv.invoiceNo)}</p>
 </body></html>`;
 }

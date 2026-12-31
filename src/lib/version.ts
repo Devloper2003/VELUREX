@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.18.0";
+export const APP_VERSION = "2.19.0";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Own The Series";
+export const APP_RELEASE_CODENAME = "Paper Trail";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,15 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.19.0",
+    date: "2026-12-31",
+    codename: "Paper Trail",
+    highlights: [
+      "Two bill formats in Billing & Folio: GST Invoice (CGST/SGST breakup, HSN codes) for business guests and filings, and a plain Bill (No GST) — pre-GST amounts, no tax columns, for walk-ins and non-GST customers. Print and Download PDF both follow the selected format",
+      "All document downloads are now PDF (was .html): GST invoice, simple bill, payment receipts, group consolidated invoice and POS bills — A4 pages generated in the browser from the same sheet the Print button uses, with multi-page slicing for long folios",
+    ],
+  },
   {
     version: "2.18.0",
     date: "2026-12-30",

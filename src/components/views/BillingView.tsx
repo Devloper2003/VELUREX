@@ -5,6 +5,7 @@ import { api } from "@/lib/api-client";
 import { mutate, flushQueue, getQueue } from "@/lib/offline-queue";
 import { inr, fmtDate, fmtDateTime, fmtDateShort, STATUS_LABELS, CATEGORY_LABELS, amountInWordsINR } from "@/lib/format";
 import { receiptHtml, type ReceiptPayload } from "@/lib/receipt-html";
+import { downloadHtmlAsPdf } from "@/lib/download-pdf";
 import { invoiceHtml, esc, money2, type InvoicePayload, type InvoiceLine } from "@/lib/invoice-format";
 import { printHtml } from "@/lib/print";
 import { InvoiceDoc } from "@/components/shared/InvoiceDoc";
@@ -463,13 +464,7 @@ export default function BillingView() {
     setReceiptBusyId(payment.id);
     try {
       const d = await api<{ receipt: ReceiptPayload }>(`/api/receipt/${payment.id}`);
-      const blob = new Blob([receiptHtml(d.receipt)], { type: "text/html;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${d.receipt.receiptNo}.html`;
-      a.click();
-      URL.revokeObjectURL(url);
+      await downloadHtmlAsPdf(receiptHtml(d.receipt), `${d.receipt.receiptNo}.pdf`);
       toast({ title: `Receipt ${d.receipt.receiptNo} downloaded`, description: `${money2(d.receipt.amount)} · ${d.receipt.method.toUpperCase()} · ${d.receipt.guest.fullName}` });
     } catch (e) {
       toast({ title: "Could not build receipt", description: errMessage(e), variant: "destructive" });
@@ -814,13 +809,7 @@ export default function BillingView() {
     setGroupInvoiceDownloading(true);
     try {
       const gi = await api<GroupInvoicePayload>(`/api/groups/${encodeURIComponent(code)}/invoice`);
-      const blob = new Blob([groupInvoiceHtml(gi)], { type: "text/html;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${gi.invoiceNo}.html`;
-      a.click();
-      URL.revokeObjectURL(url);
+      await downloadHtmlAsPdf(groupInvoiceHtml(gi), `${gi.invoiceNo}.pdf`);
       toast({ title: "Group invoice downloaded", description: `${gi.invoiceNo} · ${gi.rooms.length} room(s) · ${money2(gi.grandTotal)}` });
     } catch (e) {
       toast({ title: "Could not build group invoice", description: errMessage(e), variant: "destructive" });
@@ -997,22 +986,34 @@ export default function BillingView() {
     }
   }
 
-  function printInvoice() {
-    // Print the standalone invoice document through the hidden-frame pipeline —
-    // identical sheet to the Download HTML, no app chrome, no clipping.
-    if (invoice) printHtml(invoiceHtml(invoice), invoice.invoiceNo);
+  // Two bill formats from the same folio:
+  //   gst    → GST tax invoice (CGST/SGST breakup, HSN codes) — for business
+  //            guests and GST-registered filings
+  //   simple → plain bill without GST (pre-GST amounts) — for walk-in guests
+  const [billType, setBillType] = useState<"gst" | "simple">("gst");
+  const [pdfBusy, setPdfBusy] = useState(false);
+
+  function billHtml(inv: InvoicePayload): string {
+    return invoiceHtml(inv, { simple: billType === "simple" });
   }
 
-  function downloadInvoice() {
+  function printInvoice() {
+    // Print the standalone invoice document through the hidden-frame pipeline —
+    // identical sheet to the download, no app chrome, no clipping.
+    if (invoice) printHtml(billHtml(invoice), invoice.invoiceNo);
+  }
+
+  async function downloadInvoice() {
     if (!invoice) return;
-    const blob = new Blob([invoiceHtml(invoice)], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${invoice.invoiceNo}.html`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast({ title: "Invoice downloaded", description: `${invoice.invoiceNo}.html` });
+    setPdfBusy(true);
+    try {
+      await downloadHtmlAsPdf(billHtml(invoice), `${invoice.invoiceNo}${billType === "simple" ? "-bill" : ""}.pdf`);
+      toast({ title: "Invoice downloaded", description: `${invoice.invoiceNo}${billType === "simple" ? " (no GST)" : ""} · PDF` });
+    } catch (e) {
+      toast({ title: "Could not generate the PDF", description: errMessage(e), variant: "destructive" });
+    } finally {
+      setPdfBusy(false);
+    }
   }
 
   // ─── Derived ───────────────────────────────────────────────────────────────
@@ -1812,13 +1813,36 @@ export default function BillingView() {
 
               {/* ── Invoice tab ── */}
               <TabsContent value="invoice" className="mt-3">
-                <div className="flex items-center justify-end gap-2 mb-3 print:hidden">
-                  <button type="button" className="btn-outline" onClick={printInvoice} disabled={!invoice || invoiceLoading}>
-                    <Printer className="h-4 w-4" /> Print
-                  </button>
-                  <button type="button" className="btn-outline" onClick={downloadInvoice} disabled={!invoice || invoiceLoading}>
-                    <Download className="h-4 w-4" /> Download
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3 print:hidden">
+                  {/* Two bill formats: GST tax invoice + plain bill without GST */}
+                  <div className="flex items-center gap-1.5">
+                    {([
+                      { key: "gst", label: "GST Invoice" },
+                      { key: "simple", label: "Bill (No GST)" },
+                    ] as const).map((t) => (
+                      <button
+                        key={t.key}
+                        type="button"
+                        onClick={() => setBillType(t.key)}
+                        className={cn(
+                          "badge cursor-pointer px-3 py-1.5 transition",
+                          billType === t.key ? "border-pine-700 bg-pine-700 text-panel" : "border-line-strong bg-panel text-muted-ink hover:border-brass hover:text-brass"
+                        )}
+                        aria-pressed={billType === t.key}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center justify-end gap-2">
+                    <button type="button" className="btn-outline" onClick={printInvoice} disabled={!invoice || invoiceLoading}>
+                      <Printer className="h-4 w-4" /> Print
+                    </button>
+                    <button type="button" className="btn-pine" onClick={() => void downloadInvoice()} disabled={!invoice || invoiceLoading || pdfBusy}>
+                      {pdfBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                      {pdfBusy ? "Generating PDF…" : "Download PDF"}
+                    </button>
+                  </div>
                 </div>
                 <div className="panel p-4 sm:p-8 print:border-0 print:p-0 overflow-x-auto scroll-slim">
                   {invoiceLoading ? (
@@ -1831,7 +1855,7 @@ export default function BillingView() {
                   ) : !invoice ? (
                     <p className="text-sm text-danger text-center py-8">Could not load the invoice.</p>
                   ) : (
-                    <InvoiceDoc inv={invoice} />
+                    <InvoiceDoc inv={invoice} simple={billType === "simple"} />
                   )}
                 </div>
               </TabsContent>
