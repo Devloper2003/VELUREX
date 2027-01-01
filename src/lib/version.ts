@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.21.0";
+export const APP_VERSION = "2.22.0";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Multi Room";
+export const APP_RELEASE_CODENAME = "Repeat & Hourly";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,16 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.22.0",
+    date: "2027-01-01",
+    codename: "Repeat & Hourly",
+    highlights: [
+      "Booking source gains two options: Repeat (loyal returning guest) and Google (booked via Google) — both colour-badged on the reservations list",
+      "Check-in / check-out now accept TIME along with the date — hourly / day-use guests (same-day 14:00 → 20:00) can be entered directly. A same-day timed stay bills as one night, the times round-trip exactly in the hotel's timezone, and check-out must simply be after check-in",
+      "Time-aware editing too: the modify-reservation flow keeps a stay's time components instead of stripping them to midnight",
+    ],
+  },
   {
     version: "2.21.0",
     date: "2026-12-31",

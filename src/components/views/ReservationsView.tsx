@@ -84,6 +84,8 @@ const SOURCE_BADGE: Record<string, string> = {
   walk_in: "border-ok/40 bg-ok/10 text-ok",
   ota: "border-warn/40 bg-warn/10 text-warn",
   phone: "border-line-strong bg-plaster text-muted-ink",
+  repeat: "border-[#7ea08c]/40 bg-[#7ea08c]/10 text-[#7ea08c]",
+  google: "border-[#4285F4]/40 bg-[#4285F4]/10 text-[#4285F4]",
 };
 const SOURCE_LABEL: Record<string, string> = {
   front_desk: "Front Desk",
@@ -91,6 +93,8 @@ const SOURCE_LABEL: Record<string, string> = {
   walk_in: "Walk-in",
   ota: "OTA",
   phone: "Phone",
+  repeat: "Repeat",
+  google: "Google",
 };
 
 const SOURCE_OPTIONS = [
@@ -99,6 +103,8 @@ const SOURCE_OPTIONS = [
   { value: "walk_in", label: "Walk-in" },
   { value: "ota", label: "OTA" },
   { value: "phone", label: "Phone" },
+  { value: "repeat", label: "Repeat" },
+  { value: "google", label: "Google" },
 ];
 
 const STATUS_FILTERS = [
@@ -903,6 +909,7 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
     adults: "1", children: "0", roomTypeId: "", roomId: "any", nightlyRate: "", source: "front_desk", notes: "", status: "confirmed", groupCode: "",
     otaName: "Booking.com", gstFields: false, companyName: "", guestGstin: "", companyAddress: "",
     extraRooms: [] as string[],
+    checkInTime: "", checkOutTime: "",
   });
   const [blocked, setBlocked] = useState<Set<string>>(new Set());
   const [availLoading, setAvailLoading] = useState(false);
@@ -1012,9 +1019,16 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
   async function submit() {
     setSaving(true);
     try {
+      // Hourly/day-use support: when a time is entered, the check-in/out
+      // become full datetimes (same-date = 1-night charge). Empty times keep
+      // the classic overnight (date-only) booking.
+      const timed = form.checkInTime !== "" && form.checkOutTime !== "";
+      // The browser converts the entered wall-clock time to a UTC instant, so
+      // the stored timestamp round-trips to exactly what the desk typed
+      // regardless of the server's timezone.
       const payload: Record<string, unknown> = {
-        checkIn: form.checkIn,
-        checkOut: form.checkOut,
+        checkIn: timed ? new Date(`${form.checkIn}T${form.checkInTime}:00`).toISOString() : form.checkIn,
+        checkOut: timed ? new Date(`${form.checkOut}T${form.checkOutTime}:00`).toISOString() : form.checkOut,
         adults: Number(form.adults) || 1,
         children: Number(form.children) || 0,
         roomTypeId: form.roomTypeId || undefined,
@@ -1096,9 +1110,13 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
     }
   }
 
+  const timedStay = form.checkInTime !== "" && form.checkOutTime !== "";
+  const dateOrderOk = timedStay
+    ? `${form.checkIn}T${form.checkInTime}` < `${form.checkOut}T${form.checkOutTime}`
+    : form.checkOut > form.checkIn;
   const canSubmit =
     (mode === "existing" ? !!guestId : !!form.fullName.trim() && !!form.phone.trim()) &&
-    !!form.roomTypeId && form.checkOut > form.checkIn && rate > 0;
+    !!form.roomTypeId && dateOrderOk && rate > 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -1219,12 +1237,20 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
-            <label className="field-label">Check-in</label>
+            <label className="field-label">Check-in date</label>
             <input className="field" type="date" value={form.checkIn} onChange={(e) => setForm({ ...form, checkIn: e.target.value })} />
           </div>
           <div>
-            <label className="field-label">Check-out</label>
-            <input className="field" type="date" min={addDays(form.checkIn, 1).toISOString().slice(0, 10)} value={form.checkOut} onChange={(e) => setForm({ ...form, checkOut: e.target.value })} />
+            <label className="field-label">Check-in time <span className="text-muted-ink font-normal">(hourly stay ke liye)</span></label>
+            <input className="field" type="time" value={form.checkInTime} onChange={(e) => setForm({ ...form, checkInTime: e.target.value })} />
+          </div>
+          <div>
+            <label className="field-label">Check-out date</label>
+            <input className="field" type="date" value={form.checkOut} onChange={(e) => setForm({ ...form, checkOut: e.target.value })} />
+          </div>
+          <div>
+            <label className="field-label">Check-out time</label>
+            <input className="field" type="time" value={form.checkOutTime} onChange={(e) => setForm({ ...form, checkOutTime: e.target.value })} />
           </div>
           <div>
             <label className="field-label">Adults</label>

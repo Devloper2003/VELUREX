@@ -64,19 +64,22 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx) {
   let newCheckOut = reservation.checkOut;
   let newRoomId = reservation.roomId;
 
+  // Time-aware: "…T14:30" (hourly stay) keeps its time component; date-only
+  // values keep the classic midnight normalization.
+  const hasTime = (v: string) => /T\d{2}:\d{2}/.test(v) || /\d{2}:\d{2}/.test(v.slice(10));
   if (body.checkIn !== undefined) {
     const d = new Date(body.checkIn);
     if (Number.isNaN(d.getTime())) return NextResponse.json({ error: "Invalid checkIn date" }, { status: 400 });
-    newCheckIn = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    newCheckIn = hasTime(String(body.checkIn)) ? d : new Date(d.getFullYear(), d.getMonth(), d.getDate());
     data.checkIn = newCheckIn;
   }
   if (body.checkOut !== undefined) {
     const d = new Date(body.checkOut);
     if (Number.isNaN(d.getTime())) return NextResponse.json({ error: "Invalid checkOut date" }, { status: 400 });
-    newCheckOut = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    newCheckOut = hasTime(String(body.checkOut)) ? d : new Date(d.getFullYear(), d.getMonth(), d.getDate());
     data.checkOut = newCheckOut;
   }
-  if (newCheckOut <= newCheckIn)
+  if (newCheckOut < newCheckIn)
     return NextResponse.json({ error: "Check-out date must be after check-in date" }, { status: 400 });
 
   if (body.roomId !== undefined) {

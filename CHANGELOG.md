@@ -12,6 +12,18 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.22.0] — 2027-01-01 · Repeat & Hourly
+
+### Added — "Repeat" and "Google" booking sources
+- The Source picker gains **Repeat** (loyal returning guest) and **Google** (booked via Google) — both colour-badged on the reservations list and accepted by the API.
+
+### Added — check-in / check-out TIME (hourly & day-use stays)
+- The booking form gains **Check-in time** and **Check-out time** inputs beside the dates. Fill both and even a **same-day hourly stay** (e.g. 14:00 → 20:00) books cleanly: it bills as one night, the stored timestamps keep the entered wall-clock time (round-tripping exactly in the hotel's timezone via the browser), and the check-out validation now only requires check-out to be **after** check-in.
+- The modify-reservation flow is time-aware too — editing an hourly stay keeps its time components instead of stripping them to midnight.
+- Empty times keep the classic overnight (date-only) booking — nothing changes for regular stays.
+
+---
+
 ## [2.21.0] — 2026-12-31 · Multi Room
 
 ### Added — one booking, multiple rooms

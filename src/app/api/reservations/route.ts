@@ -7,7 +7,7 @@ import { getTenantEntitlements, assertWritable } from "@/lib/entitlements";
 
 const BLOCKING_STATUSES = ["confirmed", "checked_in", "hold"];
 const RES_STATUSES = ["hold", "confirmed", "checked_in", "checked_out", "cancelled", "no_show"];
-const SOURCES = ["front_desk", "booking_engine", "walk_in", "ota", "phone"];
+const SOURCES = ["front_desk", "booking_engine", "walk_in", "ota", "phone", "repeat", "google"];
 
 async function uniqueConfirmationNumber(): Promise<string> {
   for (let i = 0; i < 50; i++) {
@@ -79,17 +79,26 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   if (!body) return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
 
+  // Time-aware (hourly/day-use stays): a datetime value ("…T14:30") keeps its
+  // time component; a date-only value stays midnight-normalized. Same-day
+  // stays are allowed when times are provided and bill as one night.
+  const hasTime = (v: string) => /T\d{2}:\d{2}/.test(v) || /\d{2}:\d{2}/.test(v.slice(10));
   const checkIn = new Date(body.checkIn);
   const checkOut = new Date(body.checkOut);
   if (Number.isNaN(checkIn.getTime()) || Number.isNaN(checkOut.getTime()))
     return NextResponse.json({ error: "Valid checkIn and checkOut dates are required" }, { status: 400 });
+  if (checkOut.getTime() <= checkIn.getTime())
+    return NextResponse.json({ error: "Check-out must be after check-in" }, { status: 400 });
 
+  const timedStay = hasTime(String(body.checkIn)) && hasTime(String(body.checkOut));
   const startIn = new Date(checkIn.getFullYear(), checkIn.getMonth(), checkIn.getDate());
   const startOut = new Date(checkOut.getFullYear(), checkOut.getMonth(), checkOut.getDate());
-  if (startOut <= startIn)
-    return NextResponse.json({ error: "Check-out date must be after check-in date" }, { status: 400 });
 
-  const nights = Math.round((startOut.getTime() - startIn.getTime()) / 86400000);
+  // Overnight bookings bill their calendar nights; hourly/same-day stays bill
+  // one night. Stored checkIn/checkOut keep the entered time when timed.
+  const nights = Math.max(1, Math.round((startOut.getTime() - startIn.getTime()) / 86400000));
+  const stayCheckIn = timedStay ? checkIn : startIn;
+  const stayCheckOut = timedStay ? checkOut : startOut;
   const adults = Math.max(1, Number(body.adults ?? 1) || 1);
   const children = Math.max(0, Number(body.children ?? 0) || 0);
   const status = body.status ? String(body.status) : "confirmed";
@@ -202,8 +211,8 @@ export async function POST(req: NextRequest) {
       guestGstin,
       companyName,
       companyAddress,
-      checkIn: startIn,
-      checkOut: startOut,
+      checkIn: stayCheckIn,
+      checkOut: stayCheckOut,
       nights,
       adults,
       children,
