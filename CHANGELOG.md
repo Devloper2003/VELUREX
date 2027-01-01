@@ -12,6 +12,15 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.23.0] — 2027-01-01 · Smart Dial
+
+### Added — country code auto-sync on every phone number field
+- Type just the mobile digits — the number stores as **+91 98765 43210** automatically (India default). A compact country selector (India, UAE, Saudi, Nepal, US/CA, UK, Australia, Singapore, Malaysia) covers NRI and international guests.
+- Applied everywhere phones are entered: **New Reservation guest, Guest profiles, the guest-facing Booking engine, the Hotel phone in Settings, and Business creation** in the owner console.
+- WhatsApp sends, `tel:` links and guest lookups always carry the dialling code (send routes strip non-digits). Legacy numbers without a code gain it as soon as the field is edited; digits-only validations keep passing.
+
+---
+
 ## [2.22.0] — 2027-01-01 · Repeat & Hourly
 
 ### Added — "Repeat" and "Google" booking sources

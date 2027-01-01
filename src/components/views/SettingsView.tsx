@@ -25,6 +25,7 @@ import {
   Sparkles, CalendarDays, ReceiptIndianRupee,
 } from "lucide-react";
 import { uploadImageFile } from "@/lib/upload-client";
+import { PhoneInput } from "@/components/shared/PhoneInput";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -839,7 +840,7 @@ export default function SettingsView() {
                   </div>
                   <div>
                     <label className="field-label">Contact Phone <span className="text-danger">*</span></label>
-                    <input className="field" value={form.phone} disabled={!isAdmin} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                    <PhoneInput value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} disabled={!isAdmin} ariaLabel="Hotel phone number" />
                   </div>
                 </div>
               </div>
@@ -961,7 +962,7 @@ export default function SettingsView() {
                 </div>
                 <div>
                   <label className="field-label">Contact Phone</label>
-                  <input className="field" value={form.phone} disabled={!isAdmin} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                  <PhoneInput value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} disabled={!isAdmin} ariaLabel="Hotel phone number" />
                 </div>
               </div>
               <div className="grid sm:grid-cols-2 gap-3">

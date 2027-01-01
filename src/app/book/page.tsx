@@ -19,6 +19,7 @@ import {
   Landmark, Wallet, Tag, Info, Star, Timer, AlertTriangle, Clock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { PhoneInput } from "@/components/shared/PhoneInput";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -909,8 +910,7 @@ export default function BookPage() {
                         </div>
                         <div>
                           <label className="field-label" htmlFor="g-phone">Mobile number *</label>
-                          <input id="g-phone" className="field" placeholder="+91 98765 43210" inputMode="tel" value={guest.phone}
-                            onChange={(e) => setGuest({ ...guest, phone: e.target.value })} autoComplete="tel" />
+                          <PhoneInput id="g-phone" value={guest.phone} onChange={(v) => setGuest({ ...guest, phone: v })} ariaLabel="Your phone number" />
                         </div>
                         <div>
                           <label className="field-label" htmlFor="g-email">Email</label>

@@ -7,6 +7,7 @@ import {
   UserRound, Users, Wallet,
 } from "lucide-react";
 import { useOwnerApi, inr } from "@/components/owner/shared";
+import { PhoneInput } from "@/components/shared/PhoneInput";
 import { useToast } from "@/hooks/use-toast";
 import { useOwner } from "@/lib/owner-store";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -439,7 +440,7 @@ export default function AddBusinessView() {
               </div>
               <div>
                 <Label className="field-label" htmlFor="biz-phone">Phone</Label>
-                <Input id="biz-phone" className="field" value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+91 98200 00000" />
+                <PhoneInput value={form.phone} onChange={(v) => set("phone", v)} ariaLabel="Business phone number" />
               </div>
               <div>
                 <Label className="field-label" htmlFor="biz-email">Email</Label>

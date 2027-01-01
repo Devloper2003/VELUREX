@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { receiptHtml, type ReceiptPayload } from "@/lib/receipt-html";
 import { downloadHtmlAsPdf } from "@/lib/download-pdf";
+import { PhoneInput } from "@/components/shared/PhoneInput";
 import { invoiceHtml, type InvoicePayload } from "@/lib/invoice-format";
 import { printHtml } from "@/lib/print";
 import { InvoiceDoc } from "@/components/shared/InvoiceDoc";
@@ -1211,7 +1212,7 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
             </div>
             <div>
               <label className="field-label">Phone *</label>
-              <input className="field" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+91 98… " />
+              <PhoneInput value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} required ariaLabel="Guest phone number" />
             </div>
             <div>
               <label className="field-label">Email</label>

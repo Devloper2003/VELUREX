@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.22.0";
+export const APP_VERSION = "2.23.0";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Repeat & Hourly";
+export const APP_RELEASE_CODENAME = "Smart Dial";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,16 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.23.0",
+    date: "2027-01-01",
+    codename: "Smart Dial",
+    highlights: [
+      "Every phone number field now syncs the country code automatically: type just the mobile digits and the number stores as +91 98765 43210 (India default) — a country selector (India, UAE, Saudi, Nepal, US/CA, UK, Australia, Singapore, Malaysia) covers NRI and international guests",
+      "Applied everywhere phones are entered: New Reservation guest, Guest profiles, Booking engine (guest-facing), Hotel phone in Settings, Business creation in the owner console. WhatsApp sends, tel: links and guest lookups always carry the dialling code",
+      "Legacy numbers without a code gain it as soon as the field is edited; digits-only validation everywhere keeps passing",
+    ],
+  },
   {
     version: "2.22.0",
     date: "2027-01-01",

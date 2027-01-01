@@ -7,6 +7,7 @@ import { useSession } from "@/lib/store";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { uploadImageFile } from "@/lib/upload-client";
+import { PhoneInput } from "@/components/shared/PhoneInput";
 import {
   Plus, Search, Loader2, Pencil, Eye, Users, Phone, Mail, MapPin, StickyNote, History, Camera, ImageOff,
 } from "lucide-react";
@@ -440,7 +441,7 @@ export default function GuestsView() {
             </div>
             <div>
               <label className="field-label">Phone *</label>
-              <input className="field" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              <PhoneInput value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} required ariaLabel="Guest phone number" />
             </div>
             <div>
               <label className="field-label">Email</label>
