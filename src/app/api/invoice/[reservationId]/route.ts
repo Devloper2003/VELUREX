@@ -136,6 +136,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rese
       nights: reservation.nights,
       nightlyRate: reservation.nightlyRate,
       groupCode: reservation.groupCode,
+      adults: reservation.adults,
+      children: reservation.children,
       room: reservation.room
         ? { number: reservation.room.number, roomType: { name: reservation.room.roomType.name } }
         : null,

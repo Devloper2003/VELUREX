@@ -11,6 +11,17 @@ import { money2, splitHalf, invoiceNotes, type InvoicePayload } from "@/lib/invo
  */
 export function InvoiceDoc({ inv, simple = false }: { inv: InvoicePayload; simple?: boolean }) {
   const placeOfSupply = inv.hotel.state || inv.hotel.city || "—";
+  // Stay window: times render in the hotel's wall clock (Asia/Kolkata) only
+  // when the stored instant carries them — date-only bookings stay date-only.
+  const fmtStay = (iso: string) => {
+    const d = new Date(iso);
+    const date = d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+    if (d.getUTCHours() === 0 && d.getUTCMinutes() === 0) return date;
+    return `${date}, ${d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" })}`;
+  };
+  const adults = inv.reservation.adults ?? 0;
+  const children = inv.reservation.children ?? 0;
+  const paxLine = `${adults} Adult${adults === 1 ? "" : "s"}${children > 0 ? ` · ${children} Child${children === 1 ? "" : "ren"}` : ""}`;
   // Simple (no-GST) bill totals — pre-GST amounts, no tax rows.
   const simpleTotal = Math.round((inv.subtotal - inv.discountTotal) * 100) / 100;
   const simpleBalance = Math.round((simpleTotal - inv.paid) * 100) / 100;
@@ -74,8 +85,12 @@ export function InvoiceDoc({ inv, simple = false }: { inv: InvoicePayload; simpl
             Room <b>{inv.reservation.room?.number ?? "—"}</b> ({inv.reservation.room?.roomType.name ?? "—"}) · Conf #{inv.reservation.confirmationNumber}
           </p>
           <p className="text-xs text-muted-ink">
-            {fmtDate(inv.reservation.checkIn)} → {fmtDate(inv.reservation.checkOut)} · {inv.reservation.nights} night(s)
+            Check-in: <b className="text-ink">{fmtStay(inv.reservation.checkIn)}</b>
           </p>
+          <p className="text-xs text-muted-ink">
+            Check-out: <b className="text-ink">{fmtStay(inv.reservation.checkOut)}</b> · {inv.reservation.nights} night(s)
+          </p>
+          <p className="text-xs text-muted-ink">PAX: {paxLine}</p>
           {inv.reservation.groupCode && <p className="text-xs text-brass">Group: {inv.reservation.groupCode}</p>}
         </div>
       </div>

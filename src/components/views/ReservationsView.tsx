@@ -423,9 +423,12 @@ export default function ReservationsView() {
   }, [invoiceRes]);
 
   async function downloadInvoice() {
-    if (!invoiceData) return;
-    await downloadHtmlAsPdf(invoiceHtml(invoiceData), `${invoiceData.invoiceNo}.pdf`);
-    toast({ title: "Invoice downloaded (PDF)", description: `${invoiceData.invoiceNo} · ${invoiceData.hotel.name}` });
+    if (!invoiceRes) return;
+    // Refetch so charges posted after the dialog opened are never missed.
+    const fresh = await api<InvoicePayload>(`/api/invoice/${invoiceRes.id}`);
+    setInvoiceData(fresh);
+    await downloadHtmlAsPdf(invoiceHtml(fresh), `${fresh.invoiceNo}.pdf`);
+    toast({ title: "Invoice downloaded (PDF)", description: `${fresh.invoiceNo} · ${fresh.hotel.name}` });
   }
 
   function billMessage(inv: InvoicePayload, res: Reservation): string {

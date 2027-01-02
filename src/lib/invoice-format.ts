@@ -47,6 +47,8 @@ export interface InvoicePayload {
     nights: number;
     nightlyRate: number;
     groupCode: string;
+    adults?: number;
+    children?: number;
     room: { number: string; roomType: { name: string } } | null;
   };
   lineItems: InvoiceLine[];
@@ -148,6 +150,18 @@ export function invoiceHtml(inv: InvoicePayload, opts?: { simple?: boolean }): s
   const simpleTotal = round2(inv.subtotal - inv.discountTotal);
   const simpleBalance = round2(simpleTotal - inv.paid);
   const wordsTotal = simple ? simpleTotal : inv.grandTotal;
+  // Stay window: times shown only when the stored instant carries them
+  // (hourly/day-use stays) — date-only bookings keep the clean date display.
+  // Times render in the hotel's wall clock (Asia/Kolkata).
+  const fmtStay = (iso: string) => {
+    const d = new Date(iso);
+    const date = d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+    if (d.getUTCHours() === 0 && d.getUTCMinutes() === 0) return date;
+    return `${date}, ${d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" })}`;
+  };
+  const adults = inv.reservation.adults ?? 0;
+  const children = inv.reservation.children ?? 0;
+  const paxLine = `${adults} Adult${adults === 1 ? "" : "s"}${children > 0 ? ` · ${children} Child${children === 1 ? "" : "ren"}` : ""}`;
 
   const notesHtml = invoiceNotes(inv).length
     ? `<div class="panel" style="margin-top:14px"><p class="dim" style="margin:0 0 6px">BILLING NOTES</p><ul style="margin:0;padding-left:16px;font-size:12px;color:#26302c">${invoiceNotes(inv).map((n) => `<li style="margin-bottom:3px">${esc(n)}</li>`).join("")}</ul></div>`
@@ -195,7 +209,7 @@ export function invoiceHtml(inv: InvoicePayload, opts?: { simple?: boolean }): s
   </div>
   <div class="cols">
     <div><p class="dim" style="margin:0">BILL TO</p><b>${esc(inv.billTo.fullName)}</b><br/><span class="dim">${esc(inv.billTo.address)}${inv.billTo.address ? ", " : ""}${esc(inv.billTo.city)}${inv.billTo.pincode ? " — " + esc(inv.billTo.pincode) : ""}<br/>${esc(inv.billTo.phone)}${inv.billTo.email ? " · " + esc(inv.billTo.email) : ""}${inv.billTo.idType ? "<br/>" + esc(inv.billTo.idType).toUpperCase() + " " + esc(inv.billTo.idNumber) : ""}</span>${guestGstHtml}</div>
-    <div style="text-align:right"><p class="dim" style="margin:0">STAY</p>Room <b>${esc(inv.reservation.room?.number ?? "—")}</b> (${esc(inv.reservation.room?.roomType.name ?? "—")})<br/><span class="dim">${new Date(inv.reservation.checkIn).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} → ${new Date(inv.reservation.checkOut).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} · ${inv.reservation.nights} night(s)<br/>Conf #${esc(inv.reservation.confirmationNumber)}</span></div>
+    <div style="text-align:right"><p class="dim" style="margin:0">STAY</p>Room <b>${esc(inv.reservation.room?.number ?? "—")}</b> (${esc(inv.reservation.room?.roomType.name ?? "—")})<br/><span class="dim">Check-in: <b style="color:#26302c">${fmtStay(inv.reservation.checkIn)}</b><br/>Check-out: <b style="color:#26302c">${fmtStay(inv.reservation.checkOut)}</b> · ${inv.reservation.nights} night(s)<br/>PAX: ${paxLine}<br/>Conf #${esc(inv.reservation.confirmationNumber)}</span></div>
   </div>
   <table><thead>${simple
     ? `<tr><th>#</th><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>`

@@ -998,18 +998,36 @@ export default function BillingView() {
     return invoiceHtml(inv, { simple: billType === "simple" });
   }
 
-  function printInvoice() {
-    // Print the standalone invoice document through the hidden-frame pipeline —
-    // identical sheet to the download, no app chrome, no clipping.
-    if (invoice) printHtml(billHtml(invoice), invoice.invoiceNo);
+  async function freshInvoice(): Promise<InvoicePayload> {
+    // Always print/download the LATEST invoice data — charges routed or posted
+    // after the dialog opened (POS, folio edits) must never be missed.
+    const reservation = invoice?.reservation;
+    if (!reservation) throw new Error("No invoice loaded");
+    return api<InvoicePayload>(`/api/invoice/${reservation.id}`);
+  }
+
+  async function printInvoice() {
+    if (!invoice) return;
+    setPdfBusy(true);
+    try {
+      const fresh = await freshInvoice();
+      setInvoice(fresh);
+      printHtml(billHtml(fresh), fresh.invoiceNo);
+    } catch (e) {
+      toast({ title: "Could not prepare the print", description: errMessage(e), variant: "destructive" });
+    } finally {
+      setPdfBusy(false);
+    }
   }
 
   async function downloadInvoice() {
     if (!invoice) return;
     setPdfBusy(true);
     try {
-      await downloadHtmlAsPdf(billHtml(invoice), `${invoice.invoiceNo}${billType === "simple" ? "-bill" : ""}.pdf`);
-      toast({ title: "Invoice downloaded", description: `${invoice.invoiceNo}${billType === "simple" ? " (no GST)" : ""} · PDF` });
+      const fresh = await freshInvoice();
+      setInvoice(fresh);
+      await downloadHtmlAsPdf(billHtml(fresh), `${fresh.invoiceNo}${billType === "simple" ? "-bill" : ""}.pdf`);
+      toast({ title: "Invoice downloaded", description: `${fresh.invoiceNo}${billType === "simple" ? " (no GST)" : ""} · PDF` });
     } catch (e) {
       toast({ title: "Could not generate the PDF", description: errMessage(e), variant: "destructive" });
     } finally {
