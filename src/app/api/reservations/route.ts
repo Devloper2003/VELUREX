@@ -7,7 +7,7 @@ import { getTenantEntitlements, assertWritable } from "@/lib/entitlements";
 
 const BLOCKING_STATUSES = ["confirmed", "checked_in", "hold"];
 const RES_STATUSES = ["hold", "confirmed", "checked_in", "checked_out", "cancelled", "no_show"];
-const SOURCES = ["front_desk", "booking_engine", "walk_in", "ota", "phone", "repeat", "google"];
+const SOURCES = ["front_desk", "booking_engine", "walk_in", "ota", "phone", "repeat", "google", "agent", "referral"];
 
 async function uniqueConfirmationNumber(): Promise<string> {
   for (let i = 0; i < 50; i++) {
@@ -225,6 +225,7 @@ export async function POST(req: NextRequest) {
       notes: String(body.notes ?? ""),
       groupCode: String(body.groupCode ?? ""),
       groupMaster: body.groupMaster === true,
+      referralCode: ["agent", "referral"].includes(source) ? String(body.referralCode ?? "").trim().toUpperCase().slice(0, 24) : "",
     },
     include: {
       guest: { select: { id: true, fullName: true, phone: true, email: true, photoUrl: true } },

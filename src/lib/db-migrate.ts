@@ -28,6 +28,21 @@ const STATEMENTS: string[] = [
   `ALTER TABLE "Property" ADD COLUMN IF NOT EXISTS "googleClientConfig" TEXT NOT NULL DEFAULT ''`,
   // v2.23.0 — guest address details (address/pincode for GST invoices)
   `ALTER TABLE "Guest" ADD COLUMN IF NOT EXISTS "pincode" TEXT NOT NULL DEFAULT ''`,
+  // v2.26.0 — referral & travel-agent partner codes
+  `CREATE TABLE IF NOT EXISTS "ReferralPartner" (
+    "id" TEXT NOT NULL,
+    "propertyId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "code" TEXT NOT NULL,
+    "type" TEXT NOT NULL DEFAULT 'referral',
+    "phone" TEXT NOT NULL DEFAULT '',
+    "active" BOOLEAN NOT NULL DEFAULT true,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "ReferralPartner_pkey" PRIMARY KEY ("id")
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "ReferralPartner_propertyId_code_key" ON "ReferralPartner"("propertyId", "code")`,
+  `ALTER TABLE "ReferralPartner" ADD CONSTRAINT "ReferralPartner_propertyId_fkey" FOREIGN KEY ("propertyId") REFERENCES "Property"("id") ON DELETE RESTRICT ON UPDATE CASCADE`,
+  `ALTER TABLE "Reservation" ADD COLUMN IF NOT EXISTS "referralCode" TEXT NOT NULL DEFAULT ''`,
   // v2.18.0 — hotel-managed GST invoice number series
   `ALTER TABLE "Property" ADD COLUMN IF NOT EXISTS "invoicePrefix" TEXT NOT NULL DEFAULT 'INV'`,
   `ALTER TABLE "Property" ADD COLUMN IF NOT EXISTS "invoiceNextNumber" INTEGER NOT NULL DEFAULT 1`,

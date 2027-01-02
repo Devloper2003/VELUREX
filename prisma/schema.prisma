@@ -76,6 +76,7 @@ model Property {
   campaigns    MarketingCampaign[]
   upsells      BookingUpsell[]
   uploads      AssetUpload[]
+  referralPartners ReferralPartner[]
 
   // ── SaaS platform relations (new, additive)
   subscription      Subscription?
@@ -191,6 +192,22 @@ model Guest {
   folioItems   FolioItem[]
 }
 
+// Referral & travel-agent partners — codes the front desk links to bookings
+model ReferralPartner {
+  id         String   @id @default(cuid())
+  propertyId String
+  name       String
+  code       String // unique per property — shown/shared to track bookings
+  type       String   @default("referral") // referral | agent
+  phone      String   @default("")
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@unique([propertyId, code])
+}
+
 model RatePlan {
   id            String    @id @default(cuid())
   propertyId    String
@@ -223,6 +240,7 @@ model Reservation {
   source             String    @default("front_desk") // front_desk | booking_engine | walk_in | ota | phone
   otaName            String    @default("") // which OTA the booking came through (Booking.com, MakeMyTrip, Airbnb…) — shown when source=ota
   invoiceNo          String    @default("") // allocated GST invoice number from the property's series (set on first invoice issue, stable afterwards)
+  referralCode       String    @default("") // referral/agent partner code linked at booking (source = referral | agent)
   guestGstin         String    @default("") // guest/company GSTIN for the GST tax invoice (optional, business guests)
   companyName        String    @default("") // billing company name (GST invoice "Bill To" details)
   companyAddress     String    @default("") // billing company address (GST invoice)

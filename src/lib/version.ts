@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.25.0";
+export const APP_VERSION = "2.26.0";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Portal Money";
+export const APP_RELEASE_CODENAME = "Referrals";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,16 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.26.0",
+    date: "2027-01-02",
+    codename: "Referrals",
+    highlights: [
+      "New Referrals tab (Growth & Revenue → Referrals): manage referral & travel-agent partners with auto-generated shareable codes — live stats per code show bookings and revenue each partner has brought",
+      "Booking form: Source gains Travel Agent and Referral options with a partner picker (agent bookings link to agents, referral bookings to referrers); the partner code saves on the reservation and drives the per-code stats",
+      "Deactivate/reactivate partners without losing their history; codes are unique per property and race-safe on creation",
+    ],
+  },
   {
     version: "2.25.0",
     date: "2027-01-02",

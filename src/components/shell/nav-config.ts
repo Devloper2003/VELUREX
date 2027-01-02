@@ -2,7 +2,7 @@ import {
   LayoutDashboard, CalendarRange, Users, DoorOpen, Tag, BedDouble,
   ConciergeBell, ChefHat, ReceiptIndianRupee, BrushCleaning, Wrench,
   MoonStar, BarChart3, Globe, MessageCircle, TrendingUp, Settings2,
-  Network, Grid3X3, Link2, CreditCard, UserRoundCheck, Rocket, Facebook,
+  Network, Grid3X3, Link2, CreditCard, UserRoundCheck, Rocket, Facebook, Megaphone,
 } from "lucide-react";
 import type { ViewKey } from "@/lib/store";
 
@@ -51,6 +51,7 @@ export const NAV: NavEntry[] = [
   { key: "reports", label: "Reports", icon: BarChart3 },
   { key: "staff", label: "Staff & Payroll", icon: UserRoundCheck },
   { key: "growth", label: "Growth & Revenue", icon: Rocket },
+  { key: "referrals", label: "Referrals", icon: Megaphone },
   { key: "booking-engine", label: "Booking Engine", icon: Globe },
   {
     label: "Distribution",
@@ -68,7 +69,8 @@ export const NAV: NavEntry[] = [
 ];
 
 export const VIEW_TITLES: Record<ViewKey, string> = {
-  dashboard: "Dashboard",
+
+  referrals: "Referrals & Agent Codes",  dashboard: "Dashboard",
   reservations: "Reservations",
   calendar: "Availability Calendar",
   guests: "Guest Profiles",

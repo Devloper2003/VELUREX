@@ -12,6 +12,15 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.26.0] — 2027-01-02 · Referrals
+
+### Added — Referrals tab: partner codes with live stats
+- New tab in the hotel dashboard (**Growth & Revenue → Referrals**): manage **referral & travel-agent partners** — add a partner by name/type/phone and a **shareable code is auto-generated** (unique per property, e.g. BALKIS-YQS7). Each partner row shows live **bookings and revenue** attributed to its code, with copy, deactivate/reactivate and delete (admin).
+- The booking form's **Source** gains **Travel Agent** and **Referral** options — selecting one shows the partner picker (agent bookings link agents, referral bookings link referrers) and stores the partner **code** on the reservation, feeding the per-code stats.
+- Codes are race-safe on creation (per-property unique index + retry) and deactivate without losing historical stats.
+
+---
+
 ## [2.25.0] — 2027-01-02 · Portal Money
 
 ### Added — "OTA" payment method

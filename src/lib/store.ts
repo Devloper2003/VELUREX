@@ -82,6 +82,7 @@ export type ViewKey =
   | "reports"
   | "staff"
   | "growth"
+  | "referrals"
   | "booking-engine"
   | "channel-inventory"
   | "channels"
@@ -96,13 +97,13 @@ export const ROLE_VIEWS: Record<Role, ViewKey[]> = {
   hotel_admin: [
     "dashboard", "reservations", "calendar", "guests", "rooms", "rate-plans",
     "pos", "kitchen", "billing", "housekeeping", "maintenance", "night-audit",
-    "reports", "staff", "growth", "booking-engine", "channel-inventory", "channels", "whatsapp", "meta", "pricing", "settings",
+    "reports", "staff", "growth", "referrals", "booking-engine", "channel-inventory", "channels", "whatsapp", "meta", "pricing", "settings",
     "subscription",
   ],
   front_desk: [
     "dashboard", "reservations", "calendar", "guests", "rooms", "rate-plans",
     "billing", "housekeeping", "maintenance", "night-audit", "reports",
-    "booking-engine", "channel-inventory", "whatsapp", "meta",
+    "booking-engine", "channel-inventory", "referrals", "whatsapp", "meta",
   ],
   housekeeping: ["housekeeping", "maintenance"],
   restaurant_staff: ["pos", "kitchen"],

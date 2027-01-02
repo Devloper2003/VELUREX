@@ -87,6 +87,8 @@ const SOURCE_BADGE: Record<string, string> = {
   phone: "border-line-strong bg-plaster text-muted-ink",
   repeat: "border-[#7ea08c]/40 bg-[#7ea08c]/10 text-[#7ea08c]",
   google: "border-[#4285F4]/40 bg-[#4285F4]/10 text-[#4285F4]",
+  agent: "border-violet-500/40 bg-violet-500/10 text-violet-600",
+  referral: "border-orange-500/40 bg-orange-500/10 text-orange-600",
 };
 const SOURCE_LABEL: Record<string, string> = {
   front_desk: "Front Desk",
@@ -96,6 +98,8 @@ const SOURCE_LABEL: Record<string, string> = {
   phone: "Phone",
   repeat: "Repeat",
   google: "Google",
+  agent: "Travel Agent",
+  referral: "Referral",
 };
 
 const SOURCE_OPTIONS = [
@@ -106,6 +110,8 @@ const SOURCE_OPTIONS = [
   { value: "phone", label: "Phone" },
   { value: "repeat", label: "Repeat" },
   { value: "google", label: "Google" },
+  { value: "agent", label: "Travel Agent" },
+  { value: "referral", label: "Referral" },
 ];
 
 const STATUS_FILTERS = [
@@ -911,9 +917,11 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
     otaName: "Booking.com", gstFields: false, companyName: "", guestGstin: "", companyAddress: "",
     extraRooms: [] as string[],
     checkInTime: "", checkOutTime: "",
+    referralCode: "",
   });
   const [blocked, setBlocked] = useState<Set<string>>(new Set());
   const [availLoading, setAvailLoading] = useState(false);
+  const [partners, setPartners] = useState<{ id: string; name: string; code: string; type: string }[]>([]);
 
   // Promo code state
   const [promoInput, setPromoInput] = useState("");
@@ -987,6 +995,15 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
       .slice(0, 30);
   }, [guests, guestQuery]);
 
+  // Referral & travel-agent partners — loaded when the source needs one
+  useEffect(() => {
+    if (open && (form.source === "agent" || form.source === "referral") && partners.length === 0) {
+      api<{ partners: { id: string; name: string; code: string; type: string }[] }>("/api/referrals")
+        .then((d) => setPartners(d.partners.filter((p) => p.active)))
+        .catch(() => { /* picker falls back to manual code entry */ });
+    }
+  }, [open, form.source]);
+
   async function applyPromo(code?: string) {
     const c = (code ?? promoInput).trim();
     if (!c) { setPromoMsg({ ok: false, text: "Enter a promo code first" }); return; }
@@ -1041,6 +1058,7 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
         groupCode: form.groupCode.trim() || undefined,
         promoCode: promoApplied?.code || undefined,
         otaName: form.source === "ota" ? form.otaName : undefined,
+        referralCode: ["agent", "referral"].includes(form.source) ? form.referralCode : undefined,
         // Optional GST billing details — only saved when the section is used,
         // so a plain reservation never carries empty GST noise.
         guestGstin: form.gstFields ? form.guestGstin.trim() : undefined,
@@ -1377,6 +1395,26 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
                 ))}
               </SelectContent>
             </Select>
+          </div>
+          <div className={cn(form.source !== "agent" && form.source !== "referral" && "hidden")}>
+            <label className="field-label">{form.source === "agent" ? "Travel agent" : "Referral partner"}</label>
+            <Select
+              value={form.referralCode || "__none"}
+              onValueChange={(v) => setForm({ ...form, referralCode: v === "__none" ? "" : v })}
+            >
+              <SelectTrigger className="w-full"><SelectValue placeholder="Select partner" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none">— none —</SelectItem>
+                {partners.filter((p) => form.source !== "agent" || p.type === "agent").map((p) => (
+                  <SelectItem key={p.id} value={p.code}>{p.name} · {p.code}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {partners.filter((p) => form.source !== "agent" || p.type === "agent").length === 0 && (
+              <p className="text-[11px] text-warn mt-1">
+                Koi partner nahi — Growth &amp; Revenue → Referrals me add karein.
+              </p>
+            )}
           </div>
           <div>
             <label className="field-label">Status</label>
