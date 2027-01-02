@@ -12,6 +12,15 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.24.0] — 2027-01-02 · Full Address
+
+### Added — Address, City and Pincode on the booking form (New Guest)
+- The New Guest section of the booking form gains **Address**, **City** and **Pincode** fields (pincode digits-only, 6 max). They save on the guest profile and print in the invoice's **Bill To** block: "address, city — pincode".
+- The Guests tab profile form gains the same **Pincode** field; the guests API saves/serves it and the invoice carries it through.
+- Additive column (`Guest.pincode`) applies itself at runtime via the idempotent migration.
+
+---
+
 ## [2.23.0] — 2027-01-01 · Smart Dial
 
 ### Added — country code auto-sync on every phone number field

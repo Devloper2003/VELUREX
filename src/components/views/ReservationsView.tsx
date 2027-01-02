@@ -905,7 +905,7 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
   const [guestQuery, setGuestQuery] = useState("");
   const [guestId, setGuestId] = useState("");
   const [form, setForm] = useState({
-    fullName: "", phone: "", email: "", idType: "aadhaar", idNumber: "",
+    fullName: "", phone: "", email: "", idType: "aadhaar", idNumber: "", address: "", city: "", pincode: "",
     checkIn: todayISO(), checkOut: toISODate(addDays(todayISO(), 1)),
     adults: "1", children: "0", roomTypeId: "", roomId: "any", nightlyRate: "", source: "front_desk", notes: "", status: "confirmed", groupCode: "",
     otaName: "Booking.com", gstFields: false, companyName: "", guestGstin: "", companyAddress: "",
@@ -1054,6 +1054,7 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
         payload.guest = {
           fullName: form.fullName.trim(), phone: form.phone.trim(), email: form.email.trim(),
           idType: form.idType, idNumber: form.idNumber.trim(),
+          city: form.city.trim(), address: form.address.trim(), pincode: form.pincode.trim(),
         };
       }
       // One booking, multiple rooms: the first room is the primary reservation
@@ -1231,6 +1232,18 @@ function NewReservationDialog({ open, onOpenChange, onCreated }: {
               <div>
                 <label className="field-label">ID Number</label>
                 <input className="field" value={form.idNumber} onChange={(e) => setForm({ ...form, idNumber: e.target.value })} />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="field-label">Address <span className="text-muted-ink font-normal">(optional — GST invoice ke liye)</span></label>
+                <input className="field" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="House / street / area" />
+              </div>
+              <div>
+                <label className="field-label">City</label>
+                <input className="field" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="e.g. Mathura" />
+              </div>
+              <div>
+                <label className="field-label">Pincode</label>
+                <input className="field font-mono text-[13px]" inputMode="numeric" value={form.pincode} maxLength={6} onChange={(e) => setForm({ ...form, pincode: e.target.value.replace(/[^0-9]/g, "").slice(0, 6) })} placeholder="6-digit pincode" />
               </div>
             </div>
           </div>

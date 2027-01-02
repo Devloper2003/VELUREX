@@ -25,6 +25,7 @@ interface Guest {
   idNumber: string;
   address: string;
   city: string;
+  pincode?: string;
   nationality: string;
   notes: string;
   createdAt: string;
@@ -90,7 +91,7 @@ export function GuestAvatar({ name, photoUrl, size = 32, className }: {
   );
 }
 
-const EMPTY_FORM = { fullName: "", phone: "", email: "", idType: "aadhaar", idNumber: "", city: "", address: "", nationality: "Indian", notes: "", photoUrl: "" };
+const EMPTY_FORM = { fullName: "", phone: "", email: "", idType: "aadhaar", idNumber: "", city: "", address: "", pincode: "", nationality: "Indian", notes: "", photoUrl: "" };
 
 export default function GuestsView() {
   const { toast } = useToast();
@@ -176,7 +177,7 @@ export default function GuestsView() {
     setEditing(g);
     setForm({
       fullName: g.fullName, phone: g.phone, email: g.email, idType: g.idType || "aadhaar", idNumber: g.idNumber,
-      city: g.city, address: g.address, nationality: g.nationality, notes: g.notes, photoUrl: g.photoUrl ?? "",
+      city: g.city, address: g.address, pincode: g.pincode ?? "", nationality: g.nationality, notes: g.notes, photoUrl: g.photoUrl ?? "",
     });
     setEditOpen(true);
   }
@@ -451,6 +452,11 @@ export default function GuestsView() {
               <label className="field-label">City</label>
               <input className="field" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
             </div>
+            <div>
+              <label className="field-label">Pincode</label>
+              <input className="field font-mono text-[13px]" inputMode="numeric" value={form.pincode} maxLength={6} onChange={(e) => setForm({ ...form, pincode: e.target.value.replace(/[^0-9]/g, "").slice(0, 6) })} placeholder="6-digit pincode" />
+            </div>
+            
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="field-label">ID Type</label>

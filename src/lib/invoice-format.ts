@@ -30,6 +30,7 @@ export interface InvoicePayload {
     email: string;
     address: string;
     city: string;
+    pincode?: string;
     idType: string;
     idNumber: string;
     /** Optional GST billing details captured on the reservation (business guests). */
@@ -193,7 +194,7 @@ export function invoiceHtml(inv: InvoicePayload, opts?: { simple?: boolean }): s
     <div style="text-align:right"><p class="tag">${simple ? "INVOICE" : "TAX INVOICE"}</p><p class="dim">Invoice No: <b style="color:#26302c">${esc(inv.invoiceNo)}</b><br/>Date: ${dateStr}${simple ? "" : `<br/>Place of Supply: <b style="color:#26302c">${esc(placeOfSupply)}</b>`}</p></div>
   </div>
   <div class="cols">
-    <div><p class="dim" style="margin:0">BILL TO</p><b>${esc(inv.billTo.fullName)}</b><br/><span class="dim">${esc(inv.billTo.address)}${inv.billTo.address ? ", " : ""}${esc(inv.billTo.city)}<br/>${esc(inv.billTo.phone)}${inv.billTo.email ? " · " + esc(inv.billTo.email) : ""}${inv.billTo.idType ? "<br/>" + esc(inv.billTo.idType).toUpperCase() + " " + esc(inv.billTo.idNumber) : ""}</span>${guestGstHtml}</div>
+    <div><p class="dim" style="margin:0">BILL TO</p><b>${esc(inv.billTo.fullName)}</b><br/><span class="dim">${esc(inv.billTo.address)}${inv.billTo.address ? ", " : ""}${esc(inv.billTo.city)}${inv.billTo.pincode ? " — " + esc(inv.billTo.pincode) : ""}<br/>${esc(inv.billTo.phone)}${inv.billTo.email ? " · " + esc(inv.billTo.email) : ""}${inv.billTo.idType ? "<br/>" + esc(inv.billTo.idType).toUpperCase() + " " + esc(inv.billTo.idNumber) : ""}</span>${guestGstHtml}</div>
     <div style="text-align:right"><p class="dim" style="margin:0">STAY</p>Room <b>${esc(inv.reservation.room?.number ?? "—")}</b> (${esc(inv.reservation.room?.roomType.name ?? "—")})<br/><span class="dim">${new Date(inv.reservation.checkIn).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} → ${new Date(inv.reservation.checkOut).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} · ${inv.reservation.nights} night(s)<br/>Conf #${esc(inv.reservation.confirmationNumber)}</span></div>
   </div>
   <table><thead>${simple

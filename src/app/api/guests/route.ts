@@ -77,6 +77,7 @@ export async function POST(req: NextRequest) {
       idNumber: String(body.idNumber ?? ""),
       address: String(body.address ?? ""),
       city: String(body.city ?? ""),
+      pincode: String(body.pincode ?? "").trim().slice(0, 10),
       nationality: String(body.nationality ?? "Indian"),
       photoUrl: String(body.photoUrl ?? ""),
       notes: String(body.notes ?? ""),

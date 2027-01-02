@@ -62,7 +62,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx) {
   if (!body) return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
 
   const data: Record<string, unknown> = {};
-  const fields = ["fullName", "phone", "email", "idType", "idNumber", "address", "city", "nationality", "photoUrl", "notes"] as const;
+  const fields = ["fullName", "phone", "email", "idType", "idNumber", "address", "city", "pincode", "nationality", "photoUrl", "notes"] as const;
   for (const f of fields) {
     if (body[f] !== undefined) data[f] = String(body[f] ?? "");
   }

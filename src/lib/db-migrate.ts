@@ -26,6 +26,8 @@ const STATEMENTS: string[] = [
   `ALTER TABLE "Reservation" ADD COLUMN IF NOT EXISTS "companyAddress" TEXT NOT NULL DEFAULT ''`,
   // v2.15.0 — per-tenant Google OAuth credentials (encrypted at rest)
   `ALTER TABLE "Property" ADD COLUMN IF NOT EXISTS "googleClientConfig" TEXT NOT NULL DEFAULT ''`,
+  // v2.23.0 — guest address details (address/pincode for GST invoices)
+  `ALTER TABLE "Guest" ADD COLUMN IF NOT EXISTS "pincode" TEXT NOT NULL DEFAULT ''`,
   // v2.18.0 — hotel-managed GST invoice number series
   `ALTER TABLE "Property" ADD COLUMN IF NOT EXISTS "invoicePrefix" TEXT NOT NULL DEFAULT 'INV'`,
   `ALTER TABLE "Property" ADD COLUMN IF NOT EXISTS "invoiceNextNumber" INTEGER NOT NULL DEFAULT 1`,

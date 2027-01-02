@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.23.0";
+export const APP_VERSION = "2.24.0";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Smart Dial";
+export const APP_RELEASE_CODENAME = "Full Address";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,15 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.24.0",
+    date: "2027-01-02",
+    codename: "Full Address",
+    highlights: [
+      "New Reservation (New Guest) gains Address, City and Pincode fields — the guest's address prints in the invoice's Bill To block (address, city — pincode) so GST invoices carry complete customer details",
+      "Guest profiles (Guests tab) gain a Pincode field alongside address/city; the guests API saves it and the invoice carries it",
+    ],
+  },
   {
     version: "2.23.0",
     date: "2027-01-01",

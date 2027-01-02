@@ -181,6 +181,7 @@ model Guest {
   idNumber    String   @default("")
   address     String   @default("")
   city        String   @default("")
+  pincode     String   @default("") // postal code (guest profile / GST invoice Bill To)
   nationality String   @default("Indian")
   notes       String   @default("")
   createdAt   DateTime @default(now())

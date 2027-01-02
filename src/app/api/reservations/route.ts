@@ -127,6 +127,7 @@ export async function POST(req: NextRequest) {
         idNumber: String(g.idNumber ?? ""),
         city: String(g.city ?? ""),
         address: String(g.address ?? ""),
+        pincode: String(g.pincode ?? "").trim().slice(0, 10),
       },
     });
     guestId = guest.id;

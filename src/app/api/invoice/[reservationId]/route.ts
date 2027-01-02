@@ -20,7 +20,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ rese
         select: { name: true, address: true, city: true, state: true, gstin: true, phone: true, email: true, photoUrl: true },
       },
       guest: {
-        select: { fullName: true, phone: true, email: true, address: true, city: true, idType: true, idNumber: true },
+        select: { fullName: true, phone: true, email: true, address: true, city: true, pincode: true, idType: true, idNumber: true },
       },
       room: { select: { number: true, roomType: { select: { name: true } } } },
     },

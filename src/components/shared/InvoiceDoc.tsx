@@ -52,7 +52,7 @@ export function InvoiceDoc({ inv, simple = false }: { inv: InvoicePayload; simpl
         <div>
           <p className="field-label">Bill To</p>
           <p className="font-medium text-pine">{inv.billTo.fullName}</p>
-          <p className="text-xs text-muted-ink">{inv.billTo.address}{inv.billTo.address ? ", " : ""}{inv.billTo.city || "—"}</p>
+          <p className="text-xs text-muted-ink">{inv.billTo.address}{inv.billTo.address ? ", " : ""}{inv.billTo.city || "—"}{inv.billTo.pincode ? ` — ${inv.billTo.pincode}` : ""}</p>
           <p className="text-xs text-muted-ink">{inv.billTo.phone}{inv.billTo.email ? ` · ${inv.billTo.email}` : ""}</p>
           {inv.billTo.idType && (
             <p className="text-xs text-muted-ink capitalize">{inv.billTo.idType} {inv.billTo.idNumber}</p>
