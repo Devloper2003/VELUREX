@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/business";
 
-const PAYMENT_METHODS = ["cash", "upi", "card", "netbanking", "razorpay"];
+const PAYMENT_METHODS = ["cash", "upi", "card", "netbanking", "razorpay", "ota"];
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**

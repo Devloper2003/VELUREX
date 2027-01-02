@@ -12,6 +12,13 @@ All notable changes to Velurex HMS are documented here, newest first.
 
 ---
 
+## [2.25.0] — 2027-01-02 · Portal Money
+
+### Added — "OTA" payment method
+- The Record Payment method dropdown gains **OTA · Guest paid the portal** — for room collections received through travel portals (Booking.com, MakeMyTrip collections…). Record the amount with the portal reference and the folio settles like any other payment; the payment badge carries the OTA colour.
+
+---
+
 ## [2.24.0] — 2027-01-02 · Full Address
 
 ### Added — Address, City and Pincode on the booking form (New Guest)

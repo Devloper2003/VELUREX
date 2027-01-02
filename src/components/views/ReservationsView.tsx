@@ -2185,7 +2185,7 @@ function GroupDialog({ group, property, printedBy, canAct, onClose, onChanged }:
                           p.method === "upi" && "border-pine-700/30 bg-pine-100 text-pine-700",
                           (p.method === "card" || p.method === "razorpay") && "border-brass/40 bg-brass-50 text-brass",
                           p.method === "netbanking" && "border-line-strong bg-plaster text-ink",
-                          !["cash", "upi", "card", "razorpay", "netbanking"].includes(p.method) && "border-line-strong bg-plaster text-ink"
+                          !["cash", "upi", "card", "razorpay", "netbanking", "ota"].includes(p.method) && "border-line-strong bg-plaster text-ink"
                         )}
                       >
                         {p.method.toUpperCase()}

@@ -194,6 +194,7 @@ const METHOD_BADGE: Record<string, string> = {
   card: "border-brass/40 bg-brass-50 text-brass",
   netbanking: "border-line-strong bg-plaster text-ink",
   razorpay: "border-warn/40 bg-warn/10 text-warn",
+  ota: "border-[#7ea08c]/40 bg-[#7ea08c]/10 text-[#7ea08c]",
 };
 
 /**
@@ -2040,6 +2041,10 @@ export default function BillingView() {
                   {PAYMENT_METHODS.filter((m) => !gateways.some((g) => g.provider === m)).map((m) => (
                     <SelectItem key={m} value={m} className="capitalize">{m.toUpperCase()}</SelectItem>
                   ))}
+                  <SelectGroup>
+                    <SelectLabel>Collected by OTA (Booking.com etc.)</SelectLabel>
+                    <SelectItem value="ota" className="capitalize">OTA · Guest paid the portal</SelectItem>
+                  </SelectGroup>
                   {gateways.length > 0 && (
                     <SelectGroup>
                       <SelectLabel>Online — your gateway (real charge)</SelectLabel>

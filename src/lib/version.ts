@@ -11,9 +11,9 @@
  */
 
 export const APP_NAME = "Velurex HMS";
-export const APP_VERSION = "2.24.0";
+export const APP_VERSION = "2.25.0";
 export const APP_VERSION_TAG = `v${APP_VERSION}`;
-export const APP_RELEASE_CODENAME = "Full Address";
+export const APP_RELEASE_CODENAME = "Portal Money";
 export const APP_RELEASE_DATE = "2026-12-29";
 
 export type ReleaseNote = {
@@ -25,6 +25,14 @@ export type ReleaseNote = {
 
 /** Newest first — every shipped release, one entry each. */
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: "2.25.0",
+    date: "2027-01-02",
+    codename: "Portal Money",
+    highlights: [
+      "Record Payment gains an OTA method — payments the guest already made through a travel portal (Booking.com, MakeMyTrip collections…) can now be recorded on the folio with the portal reference, badge-coloured like the OTA source",
+    ],
+  },
   {
     version: "2.24.0",
     date: "2027-01-02",
